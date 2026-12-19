@@ -21,7 +21,7 @@ function OrderForm() {
   function sendToWhatsApp(e) {
     e.preventDefault();
     setError('');
-    const companyNumber = import.meta.env.VITE_DZLY_WHATSAPP;
+    const companyNumber = import.meta.env.VITE_DZLY_WHATSAPP || '9647811971380';
     if (!companyNumber || !/^964\d{10}$/.test(companyNumber)) {
       setError('رقم واتساب الشركة غير مضبوط بعد. أضف رقم الشركة بصيغة 9647XXXXXXXXX في ملف .env.');
       return;
