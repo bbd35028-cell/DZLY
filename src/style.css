@@ -1,0 +1,245 @@
+@import url('https://fonts.googleapis.com/css2?family=Cairo:wght@400;500;600;700;800;900&display=swap');
+
+:root {
+  font-family: 'Cairo', sans-serif;
+  color: #f5f5f5;
+  background: #101010;
+  font-synthesis: none;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  direction: rtl;
+  background: #101010;
+  color: #fff;
+}
+
+button, input, select, textarea {
+  font: inherit;
+}
+
+.shell {
+  width: min(100% - 28px, 760px);
+  margin: auto;
+  padding: 25px 0 35px;
+}
+
+header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 0 28px;
+}
+
+.logo {
+  font-size: 29px;
+  font-weight: 900;
+  letter-spacing: 1px;
+  color: #ff851b;
+}
+
+.logo span {
+  color: white;
+  font-size: 17px;
+  margin-right: 9px;
+}
+
+.tag, .muted {
+  color: #aaa;
+  font-size: 13px;
+}
+
+.hero {
+  padding: 35px 25px;
+  margin-bottom: 22px;
+  border-radius: 22px;
+  background: linear-gradient(135deg, #25201b, #171717 65%);
+  border: 1px solid #39302a;
+}
+
+.eyebrow {
+  color: #ff851b;
+  font-size: 13px;
+  font-weight: 800;
+}
+
+.hero h1 {
+  font-size: clamp(30px, 7vw, 46px);
+  line-height: 1.5;
+  margin: 12px 0;
+  font-weight: 900;
+}
+
+.hero h1 em {
+  color: #ff851b;
+  font-style: normal;
+}
+
+.hero p {
+  color: #bbb;
+  font-size: 14px;
+}
+
+.card {
+  background: #191919;
+  border: 1px solid #303030;
+  border-radius: 20px;
+  padding: 25px;
+  margin-bottom: 22px;
+}
+
+.card h2 {
+  font-size: 23px;
+  margin: 8px 0;
+}
+
+.card p {
+  line-height: 1.9;
+}
+
+form {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin-top: 20px;
+}
+
+label {
+  font-size: 14px;
+  font-weight: 700;
+  color: #eee;
+  margin-top: 5px;
+}
+
+input, select, textarea {
+  width: 100%;
+  padding: 14px;
+  border-radius: 11px;
+  border: 1px solid #3b3b3b;
+  background: #101010;
+  color: white;
+  outline: none;
+  font-size: 14px;
+}
+
+input:focus, select:focus, textarea:focus {
+  border-color: #ff851b;
+  box-shadow: 0 0 0 2px #ff851b22;
+}
+
+textarea {
+  resize: vertical;
+  min-height: 75px;
+}
+
+.primary {
+  border: none;
+  border-radius: 12px;
+  background: #ff851b;
+  color: #111;
+  padding: 15px;
+  margin-top: 12px;
+  font-weight: 900;
+  cursor: pointer;
+  transition: .2s;
+}
+
+.primary:hover {
+  background: #ffa044;
+}
+
+.primary:disabled {
+  opacity: .6;
+  cursor: not-allowed;
+}
+
+small {
+  display: block;
+  color: #999;
+  font-size: 11px;
+  line-height: 1.9;
+  margin-top: 15px;
+}
+
+.tabs {
+  display: flex;
+  gap: 10px;
+  margin-bottom: 20px;
+}
+
+.tabs button {
+  flex: 1;
+  padding: 12px;
+  border-radius: 10px;
+  border: 1px solid #383838;
+  background: #111;
+  color: #ddd;
+  cursor: pointer;
+}
+
+.tabs button.active {
+  background: #ff851b;
+  color: #111;
+  border-color: #ff851b;
+  font-weight: 900;
+}
+
+.message {
+  background: #30251b;
+  border: 1px solid #ff851b;
+  padding: 13px;
+  border-radius: 10px;
+  margin-top: 15px;
+  color: #ffd0a5;
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+
+.outline {
+  background: transparent;
+  border: 1px solid #ff851b;
+  color: #ff851b;
+  padding: 9px 15px;
+  border-radius: 10px;
+  cursor: pointer;
+}
+
+.role-pill {
+  display: inline-block;
+  padding: 7px 16px;
+  border-radius: 30px;
+  background: #332416;
+  color: #ff9b43;
+  margin: 10px 0;
+  font-size: 13px;
+}
+
+footer {
+  text-align: center;
+  color: #777;
+  font-size: 12px;
+  padding: 20px 0;
+}
+
+@media (max-width: 480px) {
+  .shell {
+    width: calc(100% - 22px);
+  }
+
+  .hero {
+    padding: 28px 18px;
+  }
+
+  .card {
+    padding: 19px;
+  }
+
+  .tag {
+    font-size: 11px;
+  }
+}
