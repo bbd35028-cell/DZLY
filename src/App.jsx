@@ -1,11 +1,7 @@
-
 import React, { useEffect, useState } from 'react';
 import { supabase, supabaseConfigured } from './supabase';
 
-const roles = [
-  ['customer', 'زبون'],
-  ['merchant', 'صاحب محل']
-];
+const COMPANY_WHATSAPP = '9647811971380';
 
 const emptyStore = {
   name: '',
@@ -23,8 +19,205 @@ const emptyProduct = {
   category: '',
   description: '',
   price: '',
+  colors: '',
+  sizes: '',
   is_active: true
 };
+
+function money(value) {
+  return Number(value || 0).toLocaleString('en-US') + ' د.ع';
+}
+
+function ProductCard({ product, onAdd }) {
+  const [color, setColor] = useState('');
+  const [size, setSize] = useState('');
+  const [quantity, setQuantity] = useState(1);
+
+  const colors = product.colors || [];
+  const sizes = product.sizes || [];
+
+  return (
+    <div className="card" style={{ padding: 12 }}>
+      {product.image_url && (
+        <img src={product.image_url} alt={product.name}
+          style={{ width: '100%', height: 145, objectFit: 'cover', borderRadius: 9 }} />
+      )}
+
+      <h3>{product.name}</h3>
+
+      {product.product_code && (
+        <small className="muted">كود المنتج: {product.product_code}</small>
+      )}
+
+      {product.category && <p className="muted">{product.category}</p>}
+      {product.description && <p>{product.description}</p>}
+
+      <strong>{money(product.price)}</strong>
+
+      {colors.length > 0 && (
+        <>
+          <label>اختار اللون</label>
+          <select value={color} onChange={e => setColor(e.target.value)} required>
+            <option value="">اختار اللون</option>
+            {colors.map(c => <option key={c} value={c}>{c}</option>)}
+          </select>
+        </>
+      )}
+
+      {sizes.length > 0 && (
+        <>
+          <label>اختار القياس</label>
+          <select value={size} onChange={e => setSize(e.target.value)} required>
+            <option value="">اختار القياس</option>
+            {sizes.map(s => <option key={s} value={s}>{s}</option>)}
+          </select>
+        </>
+      )}
+
+      <label>الكمية</label>
+      <input type="number" min="1" max="99" value={quantity}
+        onChange={e => setQuantity(Math.max(1, Math.min(99, Number(e.target.value) || 1)))} />
+
+      <button className="primary"
+        disabled={(colors.length > 0 && !color) || (sizes.length > 0 && !size)}
+        onClick={() => {
+          onAdd({ product, color, size, quantity });
+          setQuantity(1);
+        }}>
+        إضافة إلى السلة
+      </button>
+    </div>
+  );
+}
+
+function ShoppingCart({ cart, setCart }) {
+  const [name, setName] = useState('');
+  const [phone, setPhone] = useState('');
+  const [address, setAddress] = useState('');
+  const [notes, setNotes] = useState('');
+  const [message, setMessage] = useState('');
+
+  const total = cart.reduce(
+    (sum, item) => sum + Number(item.product.price) * item.quantity, 0
+  );
+
+  function updateQuantity(index, quantity) {
+    setCart(prev => prev.map((item, i) =>
+      i === index ? { ...item, quantity: Math.max(1, quantity) } : item
+    ));
+  }
+
+  function sendOrder(e) {
+    e.preventDefault();
+    setMessage('');
+
+    if (!cart.length) {
+      setMessage('السلة فارغة.');
+      return;
+    }
+
+    const lines = cart.map((item, index) => [
+      `${index + 1}) ${item.product.name}`,
+      `المتجر: ${item.storeName}`,
+      `كود المنتج: ${item.product.product_code || 'غير متوفر'}`,
+      `اللون: ${item.color || 'غير محدد'}`,
+      `القياس: ${item.size || 'غير محدد'}`,
+      `الكمية: ${item.quantity}`,
+      `السعر: ${money(item.product.price * item.quantity)}`
+    ].join('\n'));
+
+    const text = [
+      'طلب تسوق جديد من DZLY - دزلي 🧡',
+      '',
+      `اسم الزبون: ${name}`,
+      `رقم الهاتف: ${phone}`,
+      `عنوان التوصيل: ${address}`,
+      '',
+      'تفاصيل المنتجات:',
+      '',
+      ...lines,
+      '',
+      `المجموع: ${money(total)}`,
+      `ملاحظات: ${notes || 'لا توجد'}`
+    ].join('\n');
+
+    window.open(
+      `https://wa.me/${COMPANY_WHATSAPP}?text=${encodeURIComponent(text)}`,
+      '_blank',
+      'noopener,noreferrer'
+    );
+  }
+
+  return (
+    <section className="card" id="cart">
+      <div className="eyebrow">DZLY SHOPPING</div>
+      <h2>سلة التسوق 🛒 ({cart.length})</h2>
+
+      {!cart.length ? (
+        <p className="muted">السلة فارغة. أضف المنتجات التي تريدها.</p>
+      ) : (
+        <>
+          {cart.map((item, index) => (
+            <div key={`${item.product.id}-${index}`}
+              style={{ padding: '12px 0', borderBottom: '1px solid #ddd' }}>
+              <strong>{item.product.name}</strong>
+              <p className="muted">المتجر: {item.storeName}</p>
+              <p className="muted">
+                الكود: {item.product.product_code || 'غير متوفر'} |
+                اللون: {item.color || 'غير محدد'} |
+                القياس: {item.size || 'غير محدد'}
+              </p>
+              <p>{money(item.product.price)} × {item.quantity}</p>
+              <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
+                <button type="button" className="outline"
+                  onClick={() => updateQuantity(index, item.quantity - 1)}>−</button>
+                <strong>{item.quantity}</strong>
+                <button type="button" className="outline"
+                  onClick={() => updateQuantity(index, item.quantity + 1)}>+</button>
+                <button type="button" className="outline"
+                  onClick={() => setCart(prev => prev.filter((_, i) => i !== index))}>
+                  حذف
+                </button>
+              </div>
+            </div>
+          ))}
+
+          <h3>المجموع: {money(total)}</h3>
+
+          <form onSubmit={sendOrder}>
+            <label>اسمك</label>
+            <input value={name} onChange={e => setName(e.target.value)}
+              required placeholder="الاسم الكامل" />
+
+            <label>رقم الهاتف</label>
+            <input type="tel" value={phone} onChange={e => setPhone(e.target.value)}
+              required placeholder="07xxxxxxxxx" />
+
+            <label>عنوان التوصيل</label>
+            <input value={address} onChange={e => setAddress(e.target.value)}
+              required placeholder="المنطقة والعنوان" />
+
+            <label>ملاحظات إضافية</label>
+            <textarea value={notes} onChange={e => setNotes(e.target.value)}
+              rows="2" placeholder="ملاحظات اختيارية" />
+
+            <button className="primary" type="submit">
+              إرسال الطلب إلى واتساب دزلي
+            </button>
+          </form>
+
+          <button className="outline" style={{ marginTop: 8 }}
+            onClick={() => setCart([])}>
+            إفراغ السلة
+          </button>
+        </>
+      )}
+
+      {message && <div className="message">{message}</div>}
+      <small>سيفتح واتساب برسالة جاهزة، اضغط إرسال لتأكيد الطلب.</small>
+    </section>
+  );
+}
 
 function OrderForm() {
   const [service, setService] = useState('توصيل من محل أو مطعم');
@@ -34,48 +227,34 @@ function OrderForm() {
   const [pickup, setPickup] = useState('');
   const [destination, setDestination] = useState('');
   const [notes, setNotes] = useState('');
-  const [error, setError] = useState('');
 
-  function sendToWhatsApp(e) {
+  function send(e) {
     e.preventDefault();
-    setError('');
 
-    const companyNumber =
-      import.meta.env.VITE_DZLY_WHATSAPP || '9647811971380';
-
-    if (!/^964\d{10}$/.test(companyNumber)) {
-      setError('رقم واتساب الشركة غير مضبوط.');
-      return;
-    }
-
-    const message = [
-      'طلب جديد من موقع DZLY 🧡',
-      '',
+    const text = [
+      'طلب خدمة جديد من DZLY 🧡',
       `نوع الخدمة: ${service}`,
-      `اسم الزبون: ${name}`,
-      `رقم الزبون: ${phone}`,
-      `تفاصيل الطلب: ${details}`,
+      `الاسم: ${name}`,
+      `الهاتف: ${phone}`,
+      `التفاصيل: ${details}`,
       `مكان الاستلام: ${pickup || 'غير محدد'}`,
       `الوجهة: ${destination || 'غير محدد'}`,
       `ملاحظات: ${notes || 'لا توجد'}`
     ].join('\n');
 
     window.open(
-      `https://wa.me/${companyNumber}?text=${encodeURIComponent(message)}`,
+      `https://wa.me/${COMPANY_WHATSAPP}?text=${encodeURIComponent(text)}`,
       '_blank',
       'noopener,noreferrer'
     );
   }
 
   return (
-    <section className="card order-card" id="order">
+    <section className="card" id="order">
       <div className="eyebrow">اطلبها من دزلي</div>
-      <h2>شنو تحتاج؟</h2>
-      <p className="muted">
-        املأ التفاصيل ونجهّز لك رسالة واتساب ترسلها إلى فريق دزلي.
-      </p>
+      <h2>تحتاج مشوار أو خدمة؟</h2>
 
-      <form onSubmit={sendToWhatsApp}>
+      <form onSubmit={send}>
         <label>نوع الخدمة</label>
         <select value={service} onChange={e => setService(e.target.value)}>
           <option>توصيل من محل أو مطعم</option>
@@ -86,72 +265,45 @@ function OrderForm() {
         </select>
 
         <label>اسمك</label>
-        <input value={name} onChange={e => setName(e.target.value)}
-          required placeholder="الاسم الكامل" />
+        <input value={name} onChange={e => setName(e.target.value)} required />
 
-        <label>رقم هاتفك</label>
-        <input type="tel" value={phone}
-          onChange={e => setPhone(e.target.value)}
-          required placeholder="07xxxxxxxxx" />
+        <label>رقم الهاتف</label>
+        <input type="tel" value={phone} onChange={e => setPhone(e.target.value)} required />
 
-        <label>اشرح شنو تحتاج</label>
-        <textarea value={details}
-          onChange={e => setDetails(e.target.value)}
-          required rows="3" placeholder="اكتب تفاصيل طلبك..." />
+        <label>تفاصيل الطلب</label>
+        <textarea value={details} onChange={e => setDetails(e.target.value)}
+          required rows="3" />
 
-        <label>مكان الاستلام (اختياري)</label>
-        <input value={pickup} onChange={e => setPickup(e.target.value)}
-          placeholder="اسم المحل أو المنطقة" />
+        <label>مكان الاستلام</label>
+        <input value={pickup} onChange={e => setPickup(e.target.value)} />
 
-        <label>الوجهة أو عنوان التوصيل (اختياري)</label>
-        <input value={destination}
-          onChange={e => setDestination(e.target.value)}
-          placeholder="المنطقة والعنوان" />
+        <label>الوجهة</label>
+        <input value={destination} onChange={e => setDestination(e.target.value)} />
 
-        <label>ملاحظات إضافية (اختياري)</label>
-        <textarea value={notes} onChange={e => setNotes(e.target.value)}
-          rows="2" placeholder="أي تفاصيل تساعدنا..." />
+        <label>ملاحظات</label>
+        <textarea value={notes} onChange={e => setNotes(e.target.value)} rows="2" />
 
-        <button className="primary" type="submit">
-          إرسال الطلب عبر واتساب
-        </button>
-
-        {error && <div className="message">{error}</div>}
+        <button className="primary">إرسال الطلب عبر واتساب</button>
       </form>
-
-      <small>
-        سيفتح واتساب برسالة جاهزة، وتحتاج الضغط على إرسال بنفسك.
-      </small>
     </section>
   );
 }
 
-function StoreCard({ store, products = [] }) {
+function StoreCard({ store, products, onAdd }) {
   return (
     <article className="card" style={{ overflow: 'hidden' }}>
       {store.image_url && (
         <img src={store.image_url} alt={store.name}
-          style={{
-            width: '100%',
-            maxHeight: '190px',
-            objectFit: 'cover',
-            borderRadius: '10px'
-          }} />
+          style={{ width: '100%', maxHeight: 190, objectFit: 'cover', borderRadius: 10 }} />
       )}
 
-      <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
+      <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
         {store.logo_url && (
           <img src={store.logo_url} alt="شعار المتجر"
-            style={{
-              width: '55px',
-              height: '55px',
-              objectFit: 'cover',
-              borderRadius: '50%'
-            }} />
+            style={{ width: 55, height: 55, objectFit: 'cover', borderRadius: '50%' }} />
         )}
-
         <div>
-          <h3>{store.name}</h3>
+          <h2>{store.name}</h2>
           <div className="eyebrow">{store.category}</div>
         </div>
       </div>
@@ -160,39 +312,18 @@ function StoreCard({ store, products = [] }) {
       {store.address && <p className="muted">العنوان: {store.address}</p>}
       {store.phone && <p className="muted">الهاتف: {store.phone}</p>}
 
-      {products.length > 0 && (
-        <div style={{ marginTop: '18px' }}>
-          <h3>منتجات المتجر</h3>
-          <div style={{
-            display: 'grid',
-            gridTemplateColumns: 'repeat(auto-fit, minmax(130px, 1fr))',
-            gap: '12px'
-          }}>
-            {products.map(product => (
-              <div key={product.id}
-                style={{
-                  border: '1px solid #ddd',
-                  borderRadius: '10px',
-                  padding: '10px'
-                }}>
-                {product.image_url && (
-                  <img src={product.image_url} alt={product.name}
-                    style={{
-                      width: '100%',
-                      height: '115px',
-                      objectFit: 'cover',
-                      borderRadius: '8px'
-                    }} />
-                )}
-                <strong>{product.name}</strong>
-                {product.category && (
-                  <div className="muted">{product.category}</div>
-                )}
-                {product.description && <p>{product.description}</p>}
-                <strong>{Number(product.price).toLocaleString('en-US')} د.ع</strong>
-              </div>
-            ))}
-          </div>
+      <h3>منتجات المتجر</h3>
+      {products.length === 0 ? (
+        <p className="muted">لا توجد منتجات متاحة حالياً.</p>
+      ) : (
+        <div style={{
+          display: 'grid',
+          gridTemplateColumns: 'repeat(auto-fit, minmax(145px, 1fr))',
+          gap: 12
+        }}>
+          {products.map(product => (
+            <ProductCard key={product.id} product={product} onAdd={onAdd} />
+          ))}
         </div>
       )}
     </article>
@@ -203,46 +334,28 @@ function AdminPanel({ onLogout, email }) {
   const [stores, setStores] = useState([]);
   const [form, setForm] = useState(emptyStore);
   const [editingId, setEditingId] = useState(null);
+  const [message, setMessage] = useState('');
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
-  const [message, setMessage] = useState('');
 
   async function loadStores() {
     setLoading(true);
-    setMessage('');
+    const { data, error } = await supabase.from('stores')
+      .select('*').order('created_at', { ascending: false });
 
-    const { data, error } = await supabase
-      .from('stores')
-      .select('*')
-      .order('created_at', { ascending: false });
-
-    if (error) {
-      setMessage('تعذر تحميل المتاجر: ' + error.message);
-    } else {
-      setStores(data || []);
-    }
-
+    if (error) setMessage(error.message);
+    else setStores(data || []);
     setLoading(false);
   }
 
-  useEffect(() => {
-    loadStores();
-  }, []);
+  useEffect(() => { loadStores(); }, []);
 
-  function changeField(e) {
+  function change(e) {
     const { name, value, type, checked } = e.target;
-    setForm(prev => ({
-      ...prev,
-      [name]: type === 'checkbox' ? checked : value
-    }));
+    setForm(p => ({ ...p, [name]: type === 'checkbox' ? checked : value }));
   }
 
-  function resetForm() {
-    setForm(emptyStore);
-    setEditingId(null);
-  }
-
-  function editStore(store) {
+  function edit(store) {
     setForm({
       name: store.name || '',
       category: store.category || '',
@@ -253,116 +366,50 @@ function AdminPanel({ onLogout, email }) {
       image_url: store.image_url || '',
       is_active: store.is_active
     });
-
     setEditingId(store.id);
-    setMessage('');
     window.scrollTo({ top: 0, behavior: 'smooth' });
   }
 
-  async function saveStore(e) {
+  async function save(e) {
     e.preventDefault();
     setSaving(true);
     setMessage('');
 
-    try {
-      const storeData = {
-        ...form,
-        name: form.name.trim(),
-        category: form.category.trim(),
-        phone: form.phone.trim(),
-        address: form.address.trim(),
-        description: form.description.trim(),
-        logo_url: form.logo_url.trim(),
-        image_url: form.image_url.trim()
-      };
+    const data = {
+      ...form,
+      name: form.name.trim(),
+      category: form.category.trim()
+    };
 
-      let result;
+    const result = editingId
+      ? await supabase.from('stores').update(data).eq('id', editingId)
+      : await supabase.from('stores').insert({ ...data, is_approved: true });
 
-      if (editingId) {
-        result = await supabase
-          .from('stores')
-          .update(storeData)
-          .eq('id', editingId);
-      } else {
-        result = await supabase
-          .from('stores')
-          .insert({
-            ...storeData,
-            is_approved: true
-          });
-      }
-
-      if (result.error) throw result.error;
-
-      setMessage(editingId ? 'تم تعديل المتجر بنجاح.' : 'تمت إضافة المتجر بنجاح.');
-      resetForm();
+    if (result.error) setMessage(result.error.message);
+    else {
+      setMessage('تم حفظ بيانات المتجر.');
+      setForm(emptyStore);
+      setEditingId(null);
       await loadStores();
-    } catch (error) {
-      setMessage('حدث خطأ: ' + error.message);
-    } finally {
-      setSaving(false);
     }
+    setSaving(false);
   }
 
-  async function approveStore(store) {
-    const { error } = await supabase
-      .from('stores')
-      .update({ is_approved: true, is_active: true })
-      .eq('id', store.id);
-
-    if (error) {
-      setMessage('تعذرت الموافقة: ' + error.message);
-    } else {
-      setMessage('تمت الموافقة على المتجر ونشره للزبائن.');
+  async function updateStore(store, changes) {
+    const { error } = await supabase.from('stores')
+      .update(changes).eq('id', store.id);
+    if (error) setMessage(error.message);
+    else {
+      setMessage('تم تحديث المتجر.');
       await loadStores();
     }
   }
 
-  async function rejectStore(store) {
-    if (!window.confirm(`هل تريد رفض متجر ${store.name}؟`)) return;
-
-    const { error } = await supabase
-      .from('stores')
-      .update({ is_approved: false, is_active: false })
-      .eq('id', store.id);
-
-    if (error) {
-      setMessage('تعذر رفض المتجر: ' + error.message);
-    } else {
-      setMessage('تم رفض المتجر وإخفاؤه.');
-      await loadStores();
-    }
-  }
-
-  async function toggleStore(store) {
-    const { error } = await supabase
-      .from('stores')
-      .update({ is_active: !store.is_active })
-      .eq('id', store.id);
-
-    if (error) {
-      setMessage('تعذر تغيير حالة المتجر: ' + error.message);
-    } else {
-      setMessage('تم تحديث حالة المتجر.');
-      await loadStores();
-    }
-  }
-
-  async function deleteStore(store) {
-    if (!window.confirm(`هل تريد حذف متجر ${store.name} نهائياً؟`)) return;
-
-    const { error } = await supabase
-      .from('stores')
-      .delete()
-      .eq('id', store.id);
-
-    if (error) {
-      setMessage('تعذر حذف المتجر: ' + error.message);
-    } else {
-      setMessage('تم حذف المتجر.');
-      if (editingId === store.id) resetForm();
-      await loadStores();
-    }
+  async function remove(store) {
+    if (!window.confirm(`حذف متجر ${store.name} نهائياً؟`)) return;
+    const { error } = await supabase.from('stores').delete().eq('id', store.id);
+    if (error) setMessage(error.message);
+    else await loadStores();
   }
 
   return (
@@ -376,220 +423,140 @@ function AdminPanel({ onLogout, email }) {
         <div className="eyebrow">لوحة المدير</div>
         <h1>إدارة متاجر دزلي 👋</h1>
         <p>{email}</p>
-        <p className="muted">
-          وافق على المتاجر الجديدة وتحكم بظهورها وبياناتها.
-        </p>
+        <p className="muted">إضافة المتاجر ومراجعتها والتحكم بظهورها.</p>
       </section>
 
       <section className="card">
         <h2>{editingId ? 'تعديل متجر' : 'إضافة متجر جديد'}</h2>
-
-        <form onSubmit={saveStore}>
+        <form onSubmit={save}>
           <label>اسم المتجر</label>
-          <input name="name" value={form.name}
-            onChange={changeField} required placeholder="اسم المتجر" />
-
-          <label>تصنيف المتجر</label>
-          <input name="category" value={form.category}
-            onChange={changeField} required placeholder="مثلاً: مطعم، ملابس، مواد غذائية" />
-
-          <label>رقم الهاتف</label>
-          <input name="phone" value={form.phone}
-            onChange={changeField} placeholder="رقم المتجر" />
-
+          <input name="name" value={form.name} onChange={change} required />
+          <label>التصنيف</label>
+          <input name="category" value={form.category} onChange={change} required />
+          <label>الهاتف</label>
+          <input name="phone" value={form.phone} onChange={change} />
           <label>العنوان</label>
-          <input name="address" value={form.address}
-            onChange={changeField} placeholder="عنوان المتجر" />
-
-          <label>وصف المتجر</label>
-          <textarea name="description" value={form.description}
-            onChange={changeField} rows="3" placeholder="نبذة عن المتجر" />
-
-          <label>رابط شعار المتجر</label>
-          <input name="logo_url" type="url" value={form.logo_url}
-            onChange={changeField} placeholder="https://..." />
-
+          <input name="address" value={form.address} onChange={change} />
+          <label>الوصف</label>
+          <textarea name="description" value={form.description} onChange={change} />
+          <label>رابط الشعار</label>
+          <input name="logo_url" type="url" value={form.logo_url} onChange={change} />
           <label>رابط صورة المتجر</label>
-          <input name="image_url" type="url" value={form.image_url}
-            onChange={changeField} placeholder="https://..." />
-
-          <label style={{ display: 'flex', gap: '8px', alignItems: 'center' }}>
-            <input type="checkbox" name="is_active"
-              checked={form.is_active} onChange={changeField} />
+          <input name="image_url" type="url" value={form.image_url} onChange={change} />
+          <label>
+            <input type="checkbox" name="is_active" checked={form.is_active} onChange={change} />
             المتجر ظاهر للزبائن
           </label>
-
-          <button className="primary" disabled={saving} type="submit">
+          <button className="primary" disabled={saving}>
             {saving ? 'جارٍ الحفظ...' : editingId ? 'حفظ التعديلات' : 'إضافة المتجر'}
           </button>
-
           {editingId && (
-            <button type="button" className="outline"
-              onClick={resetForm} style={{ marginRight: '8px' }}>
-              إلغاء التعديل
-            </button>
+            <button type="button" className="outline" onClick={() => {
+              setForm(emptyStore);
+              setEditingId(null);
+            }}>إلغاء</button>
           )}
         </form>
-
-        {message && <div className="message">{message}</div>}
       </section>
 
       <section className="card">
         <h2>جميع المتاجر ({stores.length})</h2>
         <button className="outline" onClick={loadStores}>تحديث القائمة</button>
-
-        {loading ? (
-          <p>جارٍ تحميل المتاجر...</p>
-        ) : stores.length === 0 ? (
-          <p className="muted">لا توجد متاجر حالياً.</p>
-        ) : (
-          stores.map(store => (
-            <div key={store.id}
-              style={{ padding: '15px 0', borderBottom: '1px solid #ddd' }}>
-              <StoreCard store={store} />
-
-              <p>
-                حالة الموافقة: <strong>{store.is_approved ? 'معتمد' : 'بانتظار الموافقة / مرفوض'}</strong>
-              </p>
-              <p>
-                حالة الظهور: <strong>{store.is_active ? 'نشط' : 'متوقف'}</strong>
-              </p>
-
-              {!store.is_approved && (
-                <>
-                  <button className="primary" onClick={() => approveStore(store)}>
-                    موافقة ونشر المتجر
-                  </button>
-                  <button className="outline"
-                    onClick={() => rejectStore(store)}
-                    style={{ marginRight: '8px' }}>
-                    رفض المتجر
-                  </button>
-                </>
-              )}
-
-              <div style={{ marginTop: '10px' }}>
-                <button className="outline" onClick={() => editStore(store)}>تعديل</button>
-                <button className="outline"
-                  onClick={() => toggleStore(store)}
-                  style={{ marginRight: '8px' }}>
-                  {store.is_active ? 'إيقاف' : 'تفعيل'}
+        {loading ? <p>جارٍ التحميل...</p> : stores.map(store => (
+          <div key={store.id} style={{ padding: 12, borderBottom: '1px solid #ddd' }}>
+            <h3>{store.name}</h3>
+            <p>{store.category}</p>
+            <p>الموافقة: {store.is_approved ? 'معتمد' : 'بانتظار الموافقة'}</p>
+            <p>الظهور: {store.is_active ? 'نشط' : 'متوقف'}</p>
+            {!store.is_approved && (
+              <>
+                <button className="primary"
+                  onClick={() => updateStore(store, { is_approved: true, is_active: true })}>
+                  موافقة ونشر
                 </button>
                 <button className="outline"
-                  onClick={() => deleteStore(store)}
-                  style={{ marginRight: '8px' }}>
-                  حذف
+                  onClick={() => updateStore(store, { is_approved: false, is_active: false })}>
+                  رفض
                 </button>
-              </div>
-            </div>
-          ))
-        )}
+              </>
+            )}
+            <button className="outline" onClick={() => edit(store)}>تعديل</button>
+            <button className="outline"
+              onClick={() => updateStore(store, { is_active: !store.is_active })}>
+              {store.is_active ? 'إيقاف' : 'تفعيل'}
+            </button>
+            <button className="outline" onClick={() => remove(store)}>حذف</button>
+          </div>
+        ))}
       </section>
+      {message && <div className="message">{message}</div>}
     </main>
   );
 }
 
 function MerchantPanel({ user, onLogout }) {
   const [store, setStore] = useState(null);
+  const [products, setProducts] = useState([]);
   const [storeLoading, setStoreLoading] = useState(true);
   const [storeForm, setStoreForm] = useState({
-    name: '',
-    category: '',
-    phone: '',
-    address: '',
-    description: ''
+    name: '', category: '', phone: '', address: '', description: ''
   });
-  const [products, setProducts] = useState([]);
   const [productForm, setProductForm] = useState(emptyProduct);
   const [selectedFile, setSelectedFile] = useState(null);
-  const [editingProduct, setEditingProduct] = useState(null);
+  const [editing, setEditing] = useState(null);
   const [saving, setSaving] = useState(false);
   const [message, setMessage] = useState('');
 
-  async function loadMerchantStore() {
+  async function loadProducts(id) {
+    const { data, error } = await supabase.from('products')
+      .select('*').eq('store_id', id).order('created_at', { ascending: false });
+    if (error) setMessage(error.message);
+    else setProducts(data || []);
+  }
+
+  async function loadStore() {
     setStoreLoading(true);
-    setMessage('');
+    const { data, error } = await supabase.from('stores')
+      .select('*').eq('owner_id', user.id).limit(1).maybeSingle();
 
-    const { data, error } = await supabase
-      .from('stores')
-      .select('*')
-      .eq('owner_id', user.id)
-      .limit(1)
-      .maybeSingle();
-
-    if (error) {
-      setMessage('تعذر تحميل المتجر: ' + error.message);
-      setStore(null);
-    } else {
+    if (error) setMessage(error.message);
+    else {
       setStore(data);
       if (data) await loadProducts(data.id);
     }
-
     setStoreLoading(false);
   }
 
-  async function loadProducts(storeId) {
-    const { data, error } = await supabase
-      .from('products')
-      .select('*')
-      .eq('store_id', storeId)
-      .order('created_at', { ascending: false });
-
-    if (error) {
-      setMessage('تعذر تحميل المنتجات: ' + error.message);
-    } else {
-      setProducts(data || []);
-    }
-  }
-
-  useEffect(() => {
-    loadMerchantStore();
-  }, [user.id]);
-
-  function changeStoreField(e) {
-    const { name, value } = e.target;
-    setStoreForm(prev => ({ ...prev, [name]: value }));
-  }
+  useEffect(() => { loadStore(); }, [user.id]);
 
   async function submitStore(e) {
     e.preventDefault();
     setSaving(true);
-    setMessage('');
-
-    const { data, error } = await supabase
-      .from('stores')
+    const { data, error } = await supabase.from('stores')
       .insert({
         ...storeForm,
         owner_id: user.id,
         is_active: false,
         is_approved: false
-      })
-      .select()
-      .single();
+      }).select().single();
 
-    if (error) {
-      setMessage('تعذر تقديم المتجر: ' + error.message);
-    } else {
+    if (error) setMessage(error.message);
+    else {
       setStore(data);
-      setMessage('تم تقديم متجرك. انتظر موافقة المدير حتى يظهر للزبائن.');
-      await loadProducts(data.id);
+      setMessage('تم تقديم متجرك. انتظر موافقة المدير.');
     }
-
     setSaving(false);
   }
 
-  function changeProductField(e) {
+  function changeProduct(e) {
     const { name, value, type, checked } = e.target;
-    setProductForm(prev => ({
-      ...prev,
-      [name]: type === 'checkbox' ? checked : value
-    }));
+    setProductForm(p => ({ ...p, [name]: type === 'checkbox' ? checked : value }));
   }
 
-  function resetProductForm() {
+  function resetProduct() {
     setProductForm(emptyProduct);
     setSelectedFile(null);
-    setEditingProduct(null);
+    setEditing(null);
   }
 
   function editProduct(product) {
@@ -598,10 +565,12 @@ function MerchantPanel({ user, onLogout }) {
       category: product.category || '',
       description: product.description || '',
       price: String(product.price ?? ''),
+      colors: (product.colors || []).join(', '),
+      sizes: (product.sizes || []).join(', '),
       is_active: product.is_active
     });
     setSelectedFile(null);
-    setEditingProduct(product);
+    setEditing(product);
     setMessage('');
   }
 
@@ -609,25 +578,24 @@ function MerchantPanel({ user, onLogout }) {
     e.preventDefault();
     if (!store) return;
 
-    if (!editingProduct && !selectedFile) {
-      setMessage('اختر صورة للمنتج قبل إضافته.');
+    if (!editing && !selectedFile) {
+      setMessage('اختر صورة للمنتج.');
       return;
     }
 
-    if (selectedFile) {
-      if (!selectedFile.type.startsWith('image/')) {
-        setMessage('الملف المختار ليس صورة.');
-        return;
-      }
-      if (selectedFile.size > 5 * 1024 * 1024) {
-        setMessage('حجم الصورة يجب ألا يتجاوز 5 ميغابايت.');
-        return;
-      }
+    if (selectedFile && !selectedFile.type.startsWith('image/')) {
+      setMessage('الملف المختار ليس صورة.');
+      return;
+    }
+
+    if (selectedFile && selectedFile.size > 5 * 1024 * 1024) {
+      setMessage('حجم الصورة يجب ألا يتجاوز 5 ميغابايت.');
+      return;
     }
 
     const price = Number(productForm.price);
     if (!Number.isFinite(price) || price < 0) {
-      setMessage('أدخل سعراً صحيحاً للمنتج.');
+      setMessage('أدخل سعراً صحيحاً.');
       return;
     }
 
@@ -635,26 +603,17 @@ function MerchantPanel({ user, onLogout }) {
     setMessage('');
 
     try {
-      let imageUrl = editingProduct?.image_url || '';
+      let imageUrl = editing?.image_url || '';
 
       if (selectedFile) {
         const safeName = selectedFile.name.replace(/[^a-zA-Z0-9._-]/g, '_');
         const path = `${store.id}/${Date.now()}-${safeName}`;
 
-        const { error: uploadError } = await supabase.storage
-          .from('products-images')
-          .upload(path, selectedFile, {
-            cacheControl: '3600',
-            upsert: false
-          });
+        const { error } = await supabase.storage.from('products-images')
+          .upload(path, selectedFile, { cacheControl: '3600', upsert: false });
+        if (error) throw error;
 
-        if (uploadError) throw uploadError;
-
-        const { data: urlData } = supabase.storage
-          .from('products-images')
-          .getPublicUrl(path);
-
-        imageUrl = urlData.publicUrl;
+        imageUrl = supabase.storage.from('products-images').getPublicUrl(path).data.publicUrl;
       }
 
       const productData = {
@@ -664,73 +623,46 @@ function MerchantPanel({ user, onLogout }) {
         description: productForm.description.trim(),
         price,
         image_url: imageUrl,
+        colors: productForm.colors.split(',').map(x => x.trim()).filter(Boolean),
+        sizes: productForm.sizes.split(',').map(x => x.trim()).filter(Boolean),
         is_active: productForm.is_active
       };
 
-      let result;
-
-      if (editingProduct) {
-        result = await supabase
-          .from('products')
-          .update(productData)
-          .eq('id', editingProduct.id)
-          .eq('store_id', store.id);
-      } else {
-        result = await supabase
-          .from('products')
-          .insert(productData);
-      }
+      const result = editing
+        ? await supabase.from('products').update(productData)
+            .eq('id', editing.id).eq('store_id', store.id)
+        : await supabase.from('products').insert(productData);
 
       if (result.error) throw result.error;
 
-      setMessage(editingProduct ? 'تم تعديل المنتج.' : 'تمت إضافة المنتج.');
-      resetProductForm();
+      setMessage(editing ? 'تم تعديل المنتج.' : 'تمت إضافة المنتج.');
+      resetProduct();
       await loadProducts(store.id);
     } catch (error) {
       setMessage('حدث خطأ: ' + error.message);
-    } finally {
-      setSaving(false);
     }
+    setSaving(false);
   }
 
   async function deleteProduct(product) {
-    if (!window.confirm(`هل تريد حذف المنتج ${product.name}؟`)) return;
-
-    const { error } = await supabase
-      .from('products')
-      .delete()
-      .eq('id', product.id)
-      .eq('store_id', store.id);
-
-    if (error) {
-      setMessage('تعذر حذف المنتج: ' + error.message);
-    } else {
-      setMessage('تم حذف المنتج.');
-      await loadProducts(store.id);
-    }
+    if (!window.confirm(`حذف المنتج ${product.name}؟`)) return;
+    const { error } = await supabase.from('products').delete()
+      .eq('id', product.id).eq('store_id', store.id);
+    if (error) setMessage(error.message);
+    else await loadProducts(store.id);
   }
 
   async function toggleProduct(product) {
-    const { error } = await supabase
-      .from('products')
-      .update({ is_active: !product.is_active })
-      .eq('id', product.id)
-      .eq('store_id', store.id);
+    const { error } = await supabase.from('products').update({
+      is_active: !product.is_active
+    }).eq('id', product.id).eq('store_id', store.id);
 
-    if (error) {
-      setMessage('تعذر تغيير حالة المنتج: ' + error.message);
-    } else {
-      setMessage('تم تحديث حالة المنتج.');
-      await loadProducts(store.id);
-    }
+    if (error) setMessage(error.message);
+    else await loadProducts(store.id);
   }
 
   if (storeLoading) {
-    return (
-      <main className="shell">
-        <div className="card"><h2>جارٍ تحميل لوحة صاحب المحل...</h2></div>
-      </main>
-    );
+    return <main className="shell"><div className="card">جارٍ تحميل لوحة صاحب المحل...</div></main>;
   }
 
   return (
@@ -744,48 +676,31 @@ function MerchantPanel({ user, onLogout }) {
         <div className="eyebrow">لوحة صاحب المحل</div>
         <h1>أهلاً بيك في دزلي 👋</h1>
         <p>{user.email}</p>
-        {store && (
-          <p>
-            حالة المتجر:{' '}
-            <strong>
-              {!store.is_approved
-                ? 'بانتظار موافقة المدير'
-                : store.is_active
-                  ? 'معتمد ونشط'
-                  : 'معتمد لكنه متوقف'}
-            </strong>
-          </p>
-        )}
+        {store && <p>حالة المتجر: <strong>
+          {!store.is_approved ? 'بانتظار موافقة المدير' :
+            store.is_active ? 'معتمد ونشط' : 'معتمد لكنه متوقف'}
+        </strong></p>}
       </section>
 
       {!store ? (
         <section className="card">
           <h2>تقديم متجر جديد</h2>
-          <p className="muted">
-            املأ معلومات متجرك. لن يظهر للزبائن إلا بعد موافقة المدير.
-          </p>
-
           <form onSubmit={submitStore}>
-            <label>اسم المتجر</label>
-            <input name="name" value={storeForm.name}
-              onChange={changeStoreField} required placeholder="اسم المتجر" />
-
-            <label>تصنيف المتجر</label>
-            <input name="category" value={storeForm.category}
-              onChange={changeStoreField} required placeholder="مثلاً: ملابس أو مواد غذائية" />
-
-            <label>رقم الهاتف</label>
-            <input name="phone" value={storeForm.phone}
-              onChange={changeStoreField} placeholder="رقم المتجر" />
-
-            <label>العنوان</label>
-            <input name="address" value={storeForm.address}
-              onChange={changeStoreField} placeholder="عنوان المتجر" />
-
+            {[
+              ['name', 'اسم المتجر'],
+              ['category', 'تصنيف المتجر'],
+              ['phone', 'رقم الهاتف'],
+              ['address', 'العنوان']
+            ].map(([key, label]) => (
+              <React.Fragment key={key}>
+                <label>{label}</label>
+                <input value={storeForm[key]} required={key === 'name' || key === 'category'}
+                  onChange={e => setStoreForm(p => ({ ...p, [key]: e.target.value }))} />
+              </React.Fragment>
+            ))}
             <label>وصف المتجر</label>
-            <textarea name="description" value={storeForm.description}
-              onChange={changeStoreField} rows="3" placeholder="نبذة عن المتجر" />
-
+            <textarea value={storeForm.description}
+              onChange={e => setStoreForm(p => ({ ...p, description: e.target.value }))} />
             <button className="primary" disabled={saving}>
               {saving ? 'جارٍ التقديم...' : 'تقديم المتجر للموافقة'}
             </button>
@@ -796,49 +711,52 @@ function MerchantPanel({ user, onLogout }) {
           {!store.is_approved && (
             <section className="card">
               <h2>متجرك قيد المراجعة</h2>
-              <p>تم استلام بيانات متجرك. انتظر موافقة المدير حتى يظهر للزبائن.</p>
+              <p>انتظر موافقة المدير حتى يظهر للزبائن.</p>
             </section>
           )}
 
           <section className="card">
-            <h2>إضافة منتج جديد</h2>
-
+            <h2>{editing ? 'تعديل المنتج' : 'إضافة منتج جديد'}</h2>
             <form onSubmit={saveProduct}>
               <label>اسم المنتج</label>
-              <input name="name" value={productForm.name}
-                onChange={changeProductField} required placeholder="اسم المنتج" />
+              <input name="name" value={productForm.name} onChange={changeProduct} required />
 
               <label>صنف المنتج</label>
-              <input name="category" value={productForm.category}
-                onChange={changeProductField} placeholder="مثلاً: مشروبات، ملابس" />
+              <input name="category" value={productForm.category} onChange={changeProduct} />
 
               <label>السعر بالدينار العراقي</label>
-              <input name="price" type="number" min="0" step="0.01"
-                value={productForm.price} onChange={changeProductField}
-                required placeholder="مثلاً: 5000" />
+              <input name="price" type="number" min="0" step="1"
+                value={productForm.price} onChange={changeProduct} required />
+
+              <label>الألوان (افصل بينها بفاصلة)</label>
+              <input name="colors" value={productForm.colors} onChange={changeProduct}
+                placeholder="أسود، أبيض، أزرق" />
+
+              <label>القياسات (افصل بينها بفاصلة)</label>
+              <input name="sizes" value={productForm.sizes} onChange={changeProduct}
+                placeholder="S, M, L, XL" />
 
               <label>وصف المنتج</label>
               <textarea name="description" value={productForm.description}
-                onChange={changeProductField} rows="2" placeholder="وصف اختياري" />
+                onChange={changeProduct} />
 
               <label>صورة المنتج (حد أقصى 5 ميغابايت)</label>
-              <input type="file" accept="image/jpeg,image/png,image/webp"
+              <input type="file" accept="image/*"
                 onChange={e => setSelectedFile(e.target.files?.[0] || null)}
-                required={!editingProduct} />
+                required={!editing} />
 
-              <label style={{ display: 'flex', gap: '8px', alignItems: 'center' }}>
+              <label>
                 <input type="checkbox" name="is_active"
-                  checked={productForm.is_active} onChange={changeProductField} />
+                  checked={productForm.is_active} onChange={changeProduct} />
                 المنتج متاح للزبائن
               </label>
 
               <button className="primary" disabled={saving}>
-                {saving ? 'جارٍ الحفظ...' : editingProduct ? 'حفظ تعديل المنتج' : 'إضافة المنتج'}
+                {saving ? 'جارٍ الحفظ...' : editing ? 'حفظ التعديلات' : 'إضافة المنتج'}
               </button>
 
-              {editingProduct && (
-                <button type="button" className="outline"
-                  onClick={resetProductForm} style={{ marginRight: '8px' }}>
+              {editing && (
+                <button type="button" className="outline" onClick={resetProduct}>
                   إلغاء التعديل
                 </button>
               )}
@@ -847,82 +765,59 @@ function MerchantPanel({ user, onLogout }) {
 
           <section className="card">
             <h2>منتجات متجري ({products.length})</h2>
-            <button className="outline" onClick={() => loadProducts(store.id)}>
-              تحديث المنتجات
-            </button>
-
-            {products.length === 0 ? (
-              <p className="muted">لم تضف أي منتج حتى الآن.</p>
-            ) : (
-              products.map(product => (
-                <div key={product.id}
-                  style={{
-                    display: 'flex',
-                    gap: '12px',
-                    alignItems: 'center',
-                    padding: '12px 0',
-                    borderBottom: '1px solid #ddd'
-                  }}>
-                  {product.image_url && (
-                    <img src={product.image_url} alt={product.name}
-                      style={{
-                        width: '85px',
-                        height: '85px',
-                        objectFit: 'cover',
-                        borderRadius: '8px'
-                      }} />
-                  )}
-                  <div style={{ flex: 1 }}>
-                    <strong>{product.name}</strong>
-                    <p>{Number(product.price).toLocaleString('en-US')} د.ع</p>
-                    <small>{product.is_active ? 'متاح' : 'متوقف'}</small>
-                    <div style={{ marginTop: '8px' }}>
-                      <button className="outline" onClick={() => editProduct(product)}>
-                        تعديل
-                      </button>
-                      <button className="outline"
-                        onClick={() => toggleProduct(product)}
-                        style={{ marginRight: '6px' }}>
-                        {product.is_active ? 'إيقاف' : 'تفعيل'}
-                      </button>
-                      <button className="outline"
-                        onClick={() => deleteProduct(product)}
-                        style={{ marginRight: '6px' }}>
-                        حذف
-                      </button>
-                    </div>
-                  </div>
+            <button className="outline" onClick={() => loadProducts(store.id)}>تحديث المنتجات</button>
+            {products.map(product => (
+              <div key={product.id} style={{
+                display: 'flex', gap: 12, alignItems: 'center',
+                padding: '12px 0', borderBottom: '1px solid #ddd'
+              }}>
+                {product.image_url && (
+                  <img src={product.image_url} alt={product.name}
+                    style={{ width: 85, height: 85, objectFit: 'cover', borderRadius: 8 }} />
+                )}
+                <div style={{ flex: 1 }}>
+                  <strong>{product.name}</strong>
+                  <p>{money(product.price)}</p>
+                  <small>الكود: {product.product_code || 'غير متوفر'}</small>
+                  <p className="muted">الألوان: {(product.colors || []).join('، ') || 'غير محدد'}</p>
+                  <p className="muted">القياسات: {(product.sizes || []).join('، ') || 'غير محدد'}</p>
+                  <button className="outline" onClick={() => editProduct(product)}>تعديل</button>
+                  <button className="outline" onClick={() => toggleProduct(product)}>
+                    {product.is_active ? 'إيقاف' : 'تفعيل'}
+                  </button>
+                  <button className="outline" onClick={() => deleteProduct(product)}>حذف</button>
                 </div>
-              ))
-            )}
+              </div>
+            ))}
           </section>
         </>
       )}
-
       {message && <div className="message">{message}</div>}
     </main>
   );
 }
 
 export default function App() {
+  const [session, setSession] = useState(null);
+  const [profile, setProfile] = useState(null);
+  const [profileLoading, setProfileLoading] = useState(true);
+  const [stores, setStores] = useState([]);
+  const [products, setProducts] = useState([]);
+  const [storesLoading, setStoresLoading] = useState(true);
+  const [cart, setCart] = useState([]);
+  const [showLogin, setShowLogin] = useState(false);
   const [mode, setMode] = useState('login');
-  const [role, setRole] = useState('customer');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [fullName, setFullName] = useState('');
   const [phone, setPhone] = useState('');
-  const [session, setSession] = useState(null);
-  const [profile, setProfile] = useState(null);
-  const [profileLoading, setProfileLoading] = useState(true);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState('');
-  const [stores, setStores] = useState([]);
-  const [products, setProducts] = useState([]);
-  const [storesLoading, setStoresLoading] = useState(true);
 
   useEffect(() => {
     if (!supabase) {
       setProfileLoading(false);
+      setStoresLoading(false);
       return;
     }
 
@@ -931,11 +826,11 @@ export default function App() {
       setSession(data?.session || null);
     });
 
-    const { data: listener } = supabase.auth.onAuthStateChange(
-      (_event, currentSession) => setSession(currentSession)
-    );
+    const { data } = supabase.auth.onAuthStateChange((_event, current) => {
+      setSession(current);
+    });
 
-    return () => listener.subscription.unsubscribe();
+    return () => data.subscription.unsubscribe();
   }, []);
 
   useEffect(() => {
@@ -949,28 +844,16 @@ export default function App() {
       }
 
       setProfileLoading(true);
-
-      const { data, error } = await supabase
-        .from('profiles')
-        .select('id, full_name, phone, role')
-        .eq('id', session.user.id)
-        .maybeSingle();
+      const { data, error } = await supabase.from('profiles')
+        .select('id, full_name, phone, role').eq('id', session.user.id).maybeSingle();
 
       if (!active) return;
-
-      if (error) {
-        setMessage('تعذر تحميل الملف الشخصي: ' + error.message);
-        setProfile(null);
-      } else {
-        setProfile(data);
-        if (!data) setMessage('لم يتم العثور على الملف الشخصي لهذا الحساب.');
-      }
-
+      if (error) setMessage('تعذر تحميل الحساب: ' + error.message);
+      setProfile(data || null);
       setProfileLoading(false);
     }
 
     loadProfile();
-
     return () => { active = false; };
   }, [session]);
 
@@ -978,30 +861,22 @@ export default function App() {
     let active = true;
 
     async function loadPublicData() {
-      const { data: storeData, error: storeError } = await supabase
-        .from('stores')
-        .select('*')
-        .eq('is_active', true)
-        .eq('is_approved', true)
+      const { data: storeData, error } = await supabase.from('stores')
+        .select('*').eq('is_active', true).eq('is_approved', true)
         .order('created_at', { ascending: false });
 
       if (!active) return;
 
-      if (storeError) {
-        setMessage('تعذر تحميل المتاجر: ' + storeError.message);
+      if (error) {
+        setMessage('تعذر تحميل المتاجر: ' + error.message);
         setStores([]);
         setProducts([]);
       } else {
         setStores(storeData || []);
-
-        const { data: productData, error: productError } = await supabase
-          .from('products')
-          .select('*')
-          .eq('is_active', true)
-          .order('created_at', { ascending: false });
+        const { data: productData, error: productError } = await supabase.from('products')
+          .select('*').eq('is_active', true).order('created_at', { ascending: false });
 
         if (!active) return;
-
         if (productError) {
           setMessage('تعذر تحميل المنتجات: ' + productError.message);
           setProducts([]);
@@ -1009,20 +884,25 @@ export default function App() {
           setProducts(productData || []);
         }
       }
-
       setStoresLoading(false);
     }
 
-    if (supabase) {
-      loadPublicData();
-    } else {
-      setStoresLoading(false);
-    }
+    if (supabase) loadPublicData();
+    else setStoresLoading(false);
 
     return () => { active = false; };
   }, []);
 
-  async function submit(e) {
+  function addToCart(item) {
+    setCart(prev => [...prev, {
+      ...item,
+      storeName: stores.find(s => s.id === item.product.store_id)?.name || 'متجر دزلي'
+    }]);
+    setMessage('تمت إضافة المنتج إلى السلة 🛒');
+    setTimeout(() => setMessage(''), 2500);
+  }
+
+  async function submitAuth(e) {
     e.preventDefault();
     setMessage('');
 
@@ -1032,34 +912,23 @@ export default function App() {
     }
 
     setBusy(true);
-
     try {
       if (mode === 'signup') {
         const { data, error } = await supabase.auth.signUp({
           email,
           password,
-          options: {
-            data: { full_name: fullName, phone, role }
-          }
+          options: { data: { full_name: fullName, phone, role: 'merchant' } }
         });
-
         if (error) throw error;
-
-        setMessage(
-          data.session
-            ? 'تم إنشاء الحساب. انتظر تحميل بيانات حسابك.'
-            : 'تم إرسال رسالة تأكيد إلى بريدك الإلكتروني. أكّد البريد ثم سجّل الدخول.'
-        );
+        setMessage(data.session
+          ? 'تم إنشاء الحساب.'
+          : 'تم إرسال رسالة تأكيد إلى بريدك الإلكتروني. أكّد البريد ثم سجّل الدخول.');
       } else {
-        const { error } = await supabase.auth.signInWithPassword({
-          email,
-          password
-        });
-
+        const { error } = await supabase.auth.signInWithPassword({ email, password });
         if (error) throw error;
       }
     } catch (error) {
-      setMessage(error.message || 'حدث خطأ، حاول مرة أخرى.');
+      setMessage(error.message || 'حدث خطأ.');
     } finally {
       setBusy(false);
     }
@@ -1067,23 +936,16 @@ export default function App() {
 
   async function logout() {
     const { error } = await supabase.auth.signOut();
-
-    if (error) {
-      setMessage(error.message);
-      return;
+    if (error) setMessage(error.message);
+    else {
+      setSession(null);
+      setProfile(null);
+      setShowLogin(false);
     }
-
-    setSession(null);
-    setProfile(null);
-    setMessage('');
   }
 
   if (session && profileLoading) {
-    return (
-      <main className="shell">
-        <div className="card"><h2>جارٍ التحقق من الحساب...</h2></div>
-      </main>
-    );
+    return <main className="shell"><div className="card">جارٍ التحقق من الحساب...</div></main>;
   }
 
   if (session && profile?.role === 'admin') {
@@ -1098,12 +960,7 @@ export default function App() {
     <main className="shell">
       <header>
         <div className="logo">DZLY<span>دزلي</span></div>
-
-        {session ? (
-          <button className="outline" onClick={logout}>تسجيل الخروج</button>
-        ) : (
-          <div className="tag">توصيلك ومشاويرك… علينا</div>
-        )}
+        <div className="tag">توصيلك ومشاويرك… علينا</div>
       </header>
 
       <section className="hero">
@@ -1112,104 +969,60 @@ export default function App() {
         <p>خدمة دزلي في كركوك — توصيل، تسوق، ومشاوير.</p>
       </section>
 
-      {session && (
-        <section className="welcome card">
-          <h2>هلا بيك في دزلي 👋</h2>
-          <p>{profile?.full_name || session.user.email}</p>
-          <div className="role-pill">
-            {roles.find(x => x[0] === profile?.role)?.[1] || 'حساب'}
-          </div>
-        </section>
-      )}
+      <section className="card">
+        <h2>متاجر دزلي 🛍️</h2>
+        {storesLoading ? <p>جارٍ تحميل المتاجر...</p> :
+          stores.length === 0 ? <p className="muted">ستظهر المتاجر هنا عند إضافتها إلى دزلي.</p> :
+          stores.map(store => (
+            <StoreCard key={store.id} store={store}
+              products={products.filter(p => p.store_id === store.id)}
+              onAdd={addToCart} />
+          ))}
+      </section>
+
+      <ShoppingCart cart={cart} setCart={setCart} />
+      <OrderForm />
 
       <section className="card">
-        <h2>متاجر دزلي</h2>
-        {storesLoading ? (
-          <p>جارٍ تحميل المتاجر...</p>
-        ) : stores.length === 0 ? (
-          <p className="muted">ستظهر المتاجر هنا عند إضافتها إلى دزلي.</p>
-        ) : (
-          <div style={{
-            display: 'grid',
-            gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))',
-            gap: '15px'
-          }}>
-            {stores.map(store => (
-              <StoreCard
-                key={store.id}
-                store={store}
-                products={products.filter(product => product.store_id === store.id)}
-              />
-            ))}
+        <button className="outline" onClick={() => setShowLogin(v => !v)}>
+          {showLogin ? 'إغلاق الدخول' : 'دخول الإدارة وأصحاب المحلات'}
+        </button>
+
+        {showLogin && (
+          <div className="auth">
+            <div className="tabs">
+              <button className={mode === 'login' ? 'active' : ''}
+                onClick={() => { setMode('login'); setMessage(''); }}>دخول</button>
+              <button className={mode === 'signup' ? 'active' : ''}
+                onClick={() => { setMode('signup'); setMessage(''); }}>حساب صاحب محل جديد</button>
+            </div>
+
+            <h2>{mode === 'login' ? 'تسجيل الدخول' : 'إنشاء حساب صاحب محل'}</h2>
+            <form onSubmit={submitAuth}>
+              {mode === 'signup' && (
+                <>
+                  <label>الاسم الكامل</label>
+                  <input value={fullName} onChange={e => setFullName(e.target.value)} required />
+                  <label>رقم الهاتف</label>
+                  <input value={phone} onChange={e => setPhone(e.target.value)} required />
+                </>
+              )}
+              <label>البريد الإلكتروني</label>
+              <input type="email" value={email}
+                onChange={e => setEmail(e.target.value)} required />
+              <label>كلمة المرور</label>
+              <input type="password" minLength="8" value={password}
+                onChange={e => setPassword(e.target.value)} required />
+              <button className="primary" disabled={busy}>
+                {busy ? 'لحظة...' : mode === 'login' ? 'دخول' : 'إنشاء حساب صاحب محل'}
+              </button>
+            </form>
+            {message && <div className="message">{message}</div>}
           </div>
         )}
       </section>
 
-      <OrderForm />
-
-      {!session && (
-        <section className="card auth">
-          <div className="tabs">
-            <button className={mode === 'login' ? 'active' : ''}
-              onClick={() => { setMode('login'); setMessage(''); }}>
-              دخول
-            </button>
-
-            <button className={mode === 'signup' ? 'active' : ''}
-              onClick={() => { setMode('signup'); setMessage(''); }}>
-              حساب جديد
-            </button>
-          </div>
-
-          <h2>{mode === 'login' ? 'أهلاً بعودتك' : 'أنشئ حسابك في دزلي'}</h2>
-
-          <form onSubmit={submit}>
-            {mode === 'signup' && (
-              <>
-                <label>الاسم الكامل</label>
-                <input value={fullName}
-                  onChange={e => setFullName(e.target.value)}
-                  required placeholder="اكتب اسمك" />
-
-                <label>رقم الهاتف</label>
-                <input value={phone}
-                  onChange={e => setPhone(e.target.value)}
-                  required placeholder="07xxxxxxxxx" />
-
-                <label>نوع الحساب</label>
-                <select value={role} onChange={e => setRole(e.target.value)}>
-                  {roles.map(r => (
-                    <option key={r[0]} value={r[0]}>{r[1]}</option>
-                  ))}
-                </select>
-              </>
-            )}
-
-            <label>البريد الإلكتروني</label>
-            <input type="email" value={email}
-              onChange={e => setEmail(e.target.value)}
-              required placeholder="name@example.com" />
-
-            <label>كلمة المرور</label>
-            <input type="password" minLength="8" value={password}
-              onChange={e => setPassword(e.target.value)}
-              required placeholder="8 أحرف على الأقل" />
-
-            <button className="primary" disabled={busy}>
-              {busy ? 'لحظة…' : mode === 'login' ? 'تسجيل الدخول' : 'إنشاء الحساب'}
-            </button>
-          </form>
-
-          {message && <div className="message">{message}</div>}
-
-          <small>
-            بإنشاء الحساب، أنت توافق على استخدام بياناتك لتقديم الخدمة والتواصل بشأن الطلبات.
-          </small>
-        </section>
-      )}
-
-      {message && session && <div className="message">{message}</div>}
-
+      {message && <div className="message">{message}</div>}
       <footer>© DZLY — دزلي | كركوك</footer>
     </main>
   );
