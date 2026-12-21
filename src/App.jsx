@@ -8,7 +8,10 @@ const STORE_CATEGORIES = [
   { name: 'كوزمتك', icon: '💄', description: 'المكياج والعناية' },
   { name: 'صيدليات', icon: '💊', description: 'الصيدليات والأدوية' },
   { name: 'بقالية', icon: '🏪', description: 'البقالات والمحلات' },
-  { name: 'ملابس', icon: '👕', description: 'الألبسة والأزياء' }
+  { name: 'ملابس', icon: '👕', description: 'الألبسة والأزياء' },
+  { name: 'مطاعم', icon: '🍔', description: 'المطاعم والوجبات' },
+  { name: 'حلويات', icon: '🍰', description: 'الحلويات والمعجنات' },
+  { name: 'إلكترونيات', icon: '📱', description: 'الموبايلات والأجهزة' }
 ];
 
 const emptyStore = {
@@ -51,7 +54,6 @@ function normalizeCategory(value = '') {
   ) return 'كوزمتك';
 
   if (text.includes('صيدل')) return 'صيدليات';
-
   if (text.includes('بقال')) return 'بقالية';
 
   if (
@@ -59,6 +61,10 @@ function normalizeCategory(value = '') {
     text.includes('ألبسة') ||
     text.includes('البسة')
   ) return 'ملابس';
+
+  if (text.includes('مطعم') || text.includes('مطاعم')) return 'مطاعم';
+  if (text.includes('حلويات') || text.includes('حلويات')) return 'حلويات';
+  if (text.includes('إلكترون') || text.includes('الكترون')) return 'إلكترونيات';
 
   return text;
 }
@@ -908,7 +914,7 @@ function MerchantPanel({ user, onLogout }) {
       setMessage(error.message);
     } else {
       setStore(data);
-      setMessage('تم تقديم متجرك. انتظر موافقة المدير.');
+      setMessage('تم تقديم متجرك. يمكنك الآن إضافة منتجاتك، وسيظهر المتجر بعد موافقة المدير.');
     }
 
     setSaving(false);
@@ -1157,178 +1163,174 @@ function MerchantPanel({ user, onLogout }) {
           {!store.is_approved && (
             <section className="card">
               <h2>متجرك قيد المراجعة</h2>
-              <p>انتظر موافقة المدير حتى يظهر للزبائن.</p>
+              <p>متجرك غير ظاهر للزبائن حالياً، لكن يمكنك إضافة منتجاتك وإدارتها من هنا.</p>
             </section>
           )}
 
-          {store.is_approved && (
-            <>
-              <section className="card">
-                <h2>{editing ? 'تعديل المنتج' : 'إضافة منتج جديد'}</h2>
+          <section className="card">
+            <h2>{editing ? 'تعديل المنتج' : 'إضافة منتج جديد'}</h2>
 
-                <form onSubmit={saveProduct}>
-                  <label>اسم المنتج</label>
-                  <input
-                    name="name"
-                    value={productForm.name}
-                    onChange={changeProduct}
-                    required
+            <form onSubmit={saveProduct}>
+              <label>اسم المنتج</label>
+              <input
+                name="name"
+                value={productForm.name}
+                onChange={changeProduct}
+                required
+              />
+
+              <label>صنف المنتج</label>
+              <input
+                name="category"
+                value={productForm.category}
+                onChange={changeProduct}
+              />
+
+              <label>السعر بالدينار العراقي</label>
+              <input
+                name="price"
+                type="number"
+                min="0"
+                step="1"
+                value={productForm.price}
+                onChange={changeProduct}
+                required
+              />
+
+              <label>الألوان (افصل بينها بفاصلة)</label>
+              <input
+                name="colors"
+                value={productForm.colors}
+                onChange={changeProduct}
+                placeholder="أسود، أبيض، أزرق"
+              />
+
+              <label>القياسات (افصل بينها بفاصلة)</label>
+              <input
+                name="sizes"
+                value={productForm.sizes}
+                onChange={changeProduct}
+                placeholder="S, M, L, XL"
+              />
+
+              <label>وصف المنتج</label>
+              <textarea
+                name="description"
+                value={productForm.description}
+                onChange={changeProduct}
+              />
+
+              <label>صورة المنتج (حد أقصى 5 ميغابايت)</label>
+              <input
+                type="file"
+                accept="image/*"
+                onChange={e =>
+                  setSelectedFile(e.target.files?.[0] || null)
+                }
+                required={!editing}
+              />
+
+              <label>
+                <input
+                  type="checkbox"
+                  name="is_active"
+                  checked={productForm.is_active}
+                  onChange={changeProduct}
+                />
+                المنتج متاح للزبائن
+              </label>
+
+              <button className="primary" disabled={saving}>
+                {saving
+                  ? 'جارٍ الحفظ...'
+                  : editing
+                    ? 'حفظ التعديلات'
+                    : 'إضافة المنتج'}
+              </button>
+
+              {editing && (
+                <button
+                  type="button"
+                  className="outline"
+                  onClick={resetProduct}
+                >
+                  إلغاء التعديل
+                </button>
+              )}
+            </form>
+          </section>
+
+          <section className="card">
+            <h2>منتجات متجري ({products.length})</h2>
+
+            <button
+              className="outline"
+              onClick={() => loadProducts(store.id)}
+            >
+              تحديث المنتجات
+            </button>
+
+            {products.map(product => (
+              <div
+                key={product.id}
+                style={{
+                  display: 'flex',
+                  gap: 12,
+                  alignItems: 'center',
+                  padding: '12px 0',
+                  borderBottom: '1px solid #ddd'
+                }}
+              >
+                {product.image_url && (
+                  <img
+                    src={product.image_url}
+                    alt={product.name}
+                    style={{
+                      width: 85,
+                      height: 85,
+                      objectFit: 'cover',
+                      borderRadius: 8
+                    }}
                   />
+                )}
 
-                  <label>صنف المنتج</label>
-                  <input
-                    name="category"
-                    value={productForm.category}
-                    onChange={changeProduct}
-                  />
+                <div style={{ flex: 1 }}>
+                  <strong>{product.name}</strong>
+                  <p>{money(product.price)}</p>
+                  <small>
+                    الكود: {product.product_code || 'غير متوفر'}
+                  </small>
+                  <p className="muted">
+                    الألوان: {(product.colors || []).join('، ') || 'غير محدد'}
+                  </p>
+                  <p className="muted">
+                    القياسات: {(product.sizes || []).join('، ') || 'غير محدد'}
+                  </p>
 
-                  <label>السعر بالدينار العراقي</label>
-                  <input
-                    name="price"
-                    type="number"
-                    min="0"
-                    step="1"
-                    value={productForm.price}
-                    onChange={changeProduct}
-                    required
-                  />
-
-                  <label>الألوان (افصل بينها بفاصلة)</label>
-                  <input
-                    name="colors"
-                    value={productForm.colors}
-                    onChange={changeProduct}
-                    placeholder="أسود، أبيض، أزرق"
-                  />
-
-                  <label>القياسات (افصل بينها بفاصلة)</label>
-                  <input
-                    name="sizes"
-                    value={productForm.sizes}
-                    onChange={changeProduct}
-                    placeholder="S, M, L, XL"
-                  />
-
-                  <label>وصف المنتج</label>
-                  <textarea
-                    name="description"
-                    value={productForm.description}
-                    onChange={changeProduct}
-                  />
-
-                  <label>صورة المنتج (حد أقصى 5 ميغابايت)</label>
-                  <input
-                    type="file"
-                    accept="image/*"
-                    onChange={e =>
-                      setSelectedFile(e.target.files?.[0] || null)
-                    }
-                    required={!editing}
-                  />
-
-                  <label>
-                    <input
-                      type="checkbox"
-                      name="is_active"
-                      checked={productForm.is_active}
-                      onChange={changeProduct}
-                    />
-                    المنتج متاح للزبائن
-                  </label>
-
-                  <button className="primary" disabled={saving}>
-                    {saving
-                      ? 'جارٍ الحفظ...'
-                      : editing
-                        ? 'حفظ التعديلات'
-                        : 'إضافة المنتج'}
+                  <button
+                    className="outline"
+                    onClick={() => editProduct(product)}
+                  >
+                    تعديل
                   </button>
 
-                  {editing && (
-                    <button
-                      type="button"
-                      className="outline"
-                      onClick={resetProduct}
-                    >
-                      إلغاء التعديل
-                    </button>
-                  )}
-                </form>
-              </section>
-
-              <section className="card">
-                <h2>منتجات متجري ({products.length})</h2>
-
-                <button
-                  className="outline"
-                  onClick={() => loadProducts(store.id)}
-                >
-                  تحديث المنتجات
-                </button>
-
-                {products.map(product => (
-                  <div
-                    key={product.id}
-                    style={{
-                      display: 'flex',
-                      gap: 12,
-                      alignItems: 'center',
-                      padding: '12px 0',
-                      borderBottom: '1px solid #ddd'
-                    }}
+                  <button
+                    className="outline"
+                    onClick={() => toggleProduct(product)}
                   >
-                    {product.image_url && (
-                      <img
-                        src={product.image_url}
-                        alt={product.name}
-                        style={{
-                          width: 85,
-                          height: 85,
-                          objectFit: 'cover',
-                          borderRadius: 8
-                        }}
-                      />
-                    )}
+                    {product.is_active ? 'إيقاف' : 'تفعيل'}
+                  </button>
 
-                    <div style={{ flex: 1 }}>
-                      <strong>{product.name}</strong>
-                      <p>{money(product.price)}</p>
-                      <small>
-                        الكود: {product.product_code || 'غير متوفر'}
-                      </small>
-                      <p className="muted">
-                        الألوان: {(product.colors || []).join('، ') || 'غير محدد'}
-                      </p>
-                      <p className="muted">
-                        القياسات: {(product.sizes || []).join('، ') || 'غير محدد'}
-                      </p>
-
-                      <button
-                        className="outline"
-                        onClick={() => editProduct(product)}
-                      >
-                        تعديل
-                      </button>
-
-                      <button
-                        className="outline"
-                        onClick={() => toggleProduct(product)}
-                      >
-                        {product.is_active ? 'إيقاف' : 'تفعيل'}
-                      </button>
-
-                      <button
-                        className="outline"
-                        onClick={() => deleteProduct(product)}
-                      >
-                        حذف
-                      </button>
-                    </div>
-                  </div>
-                ))}
-              </section>
-            </>
-          )}
+                  <button
+                    className="outline"
+                    onClick={() => deleteProduct(product)}
+                  >
+                    حذف
+                  </button>
+                </div>
+              </div>
+            ))}
+          </section>
         </>
       )}
 
