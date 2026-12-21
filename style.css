@@ -348,6 +348,7 @@ footer {
     font-size: 13px;
   }
 
+
   .card {
     padding: 16px;
     border-radius: 16px;
@@ -357,3 +358,67 @@ footer {
     font-size: 19px;
   }
 }
+/* DZLY - تحسين حجم الموقع على الهاتف */
+@media (max-width: 600px) {
+  .shell {
+    padding: 12px !important;
+  }
+
+  header {
+    margin-bottom: 18px !important;
+  }
+
+  .hero {
+    padding: 25px 18px !important;
+    min-height: auto !important;
+    margin-bottom: 18px !important;
+  }
+
+  .hero h1 {
+    font-size: clamp(27px, 7vw, 36px) !important;
+    line-height: 1.5 !important;
+    margin: 18px 0 !important;
+  }
+
+  .hero p {
+    font-size: 14px !important;
+  }
+
+  .hero .eyebrow {
+    font-size: 14px !important;
+    padding: 10px 15px !important;
+  }
+
+  .card {
+    padding: 16px !important;
+    margin-bottom: 16px !important;
+  }
+
+  .card h2 {
+    font-size: 23px !important;
+  }
+
+  .card h3 {
+    font-size: 17px !important;
+  }
+
+  .category-card {
+    min-height: 145px !important;
+    padding: 14px !important;
+    font-size: 15px !important;
+    color: #fff !important;
+  }
+
+  .category-card .category-icon {
+    font-size: 34px !important;
+  }
+
+  .card p {
+    font-size: 14px;
+  }
+
+  button {
+    font-size: 14px;
+  }
+}
+
