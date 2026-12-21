@@ -3,6 +3,14 @@ import { supabase, supabaseConfigured } from './supabase';
 
 const WHATSAPP = '9647811971380';
 
+const STORE_CATEGORIES = [
+  { name: 'مواد غذائية', icon: '🛒', description: 'كل احتياجاتك الغذائية' },
+  { name: 'كوزمتك', icon: '💄', description: 'العناية والجمال' },
+  { name: 'صيدليات', icon: '💊', description: 'الصيدليات والمستلزمات' },
+  { name: 'بقالية', icon: '🏪', description: 'احتياجاتك اليومية' },
+  { name: 'ملابس', icon: '👕', description: 'ملابس وأزياء' }
+];
+
 const emptyStore = {
   name: '', category: '', phone: '', address: '',
   description: '', logo_url: '', image_url: ''
@@ -12,6 +20,45 @@ const emptyProduct = {
   name: '', category: '', description: '',
   price: '', image_url: '', colorsText: '', sizesText: ''
 };
+
+function normalizeCategory(value = '') {
+  const text = value.trim().toLowerCase()
+    .replace(/[أإآ]/g, 'ا')
+    .replace(/ة/g, 'ه')
+    .replace(/\s+/g, ' ');
+
+  if (
+    text.includes('مواد غذائي') ||
+    text.includes('غذائيات') ||
+    text.includes('سوبر ماركت') ||
+    text.includes('سوبرماركت') ||
+    text.includes('ماركت')
+  ) return 'مواد غذائية';
+
+  if (
+    text.includes('كوزمتك') ||
+    text.includes('كوزماتك') ||
+    text.includes('مستحضرات') ||
+    text.includes('تجميل')
+  ) return 'كوزمتك';
+
+  if (
+    text.includes('صيدلي')
+  ) return 'صيدليات';
+
+  if (
+    text.includes('بقالي') ||
+    text.includes('بقاله')
+  ) return 'بقالية';
+
+  if (
+    text.includes('ملابس') ||
+    text.includes('البسه') ||
+    text.includes('ازياء')
+  ) return 'ملابس';
+
+  return value.trim();
+}
 
 function parseOptions(value) {
   return value.split(',').map(x => x.trim()).filter(Boolean);
@@ -24,6 +71,33 @@ function money(value) {
 function sendWhatsApp(message) {
   window.location.href =
     `https://wa.me/${WHATSAPP}?text=${encodeURIComponent(message)}`;
+}
+
+function CategoryCard({ category, onClick }) {
+  return (
+    <button
+      type="button"
+      className="card"
+      onClick={onClick}
+      style={{
+        textAlign: 'center',
+        cursor: 'pointer',
+        border: '1px solid rgba(255,255,255,0.12)',
+        minHeight: 145,
+        display: 'flex',
+        flexDirection: 'column',
+        justifyContent: 'center',
+        alignItems: 'center',
+        gap: 8,
+        color: 'inherit',
+        background: 'rgba(255,255,255,0.04)'
+      }}
+    >
+      <span style={{ fontSize: 35 }}>{category.icon}</span>
+      <strong style={{ fontSize: 17 }}>{category.name}</strong>
+      <small className="muted">{category.description}</small>
+    </button>
+  );
 }
 
 function ProductCard({ store, product, onAdd, cart }) {
@@ -94,7 +168,7 @@ function StoreCard({ store, products = [], onAdd, cart = [] }) {
       )}
 
       <h2>{store.name}</h2>
-      <div className="eyebrow">{store.category}</div>
+      <div className="eyebrow">{normalizeCategory(store.category)}</div>
       {store.description && <p>{store.description}</p>}
       {store.address && <p className="muted">العنوان: {store.address}</p>}
 
@@ -231,7 +305,7 @@ function ShoppingCart({ cart, setCart, profile }) {
             <textarea value={notes} onChange={e => setNotes(e.target.value)} />
 
             <button className="primary" type="submit">
-              إرسال الطلب كاملاً إلى واتساب
+              إرسال الطلب إلى واتساب
             </button>
           </form>
         </>
@@ -316,10 +390,13 @@ function AdminPanel({ onLogout, email }) {
 
   function editStore(store) {
     setForm({
-      name: store.name || '', category: store.category || '',
-      phone: store.phone || '', address: store.address || '',
+      name: store.name || '',
+      category: normalizeCategory(store.category || ''),
+      phone: store.phone || '',
+      address: store.address || '',
       description: store.description || '',
-      logo_url: store.logo_url || '', image_url: store.image_url || ''
+      logo_url: store.logo_url || '',
+      image_url: store.image_url || ''
     });
     setActive(store.is_active);
     setEditingId(store.id);
@@ -362,6 +439,7 @@ function AdminPanel({ onLogout, email }) {
         <div className="logo">DZLY<span>دزلي</span></div>
         <button className="outline" onClick={onLogout}>تسجيل الخروج</button>
       </header>
+
       <section className="welcome card">
         <div className="eyebrow">لوحة المدير</div>
         <h1>إدارة متاجر دزلي</h1>
@@ -371,42 +449,72 @@ function AdminPanel({ onLogout, email }) {
       <section className="card">
         <h2>{editingId ? 'تعديل متجر' : 'إضافة متجر جديد'}</h2>
         <form onSubmit={saveStore}>
-          {[
-            ['name', 'اسم المتجر'], ['category', 'التصنيف'],
-            ['phone', 'الهاتف'], ['address', 'العنوان'],
-            ['description', 'الوصف'], ['logo_url', 'رابط الشعار'],
-            ['image_url', 'رابط صورة المتجر']
-          ].map(([key, label]) => (
-            <React.Fragment key={key}>
-              <label>{label}</label>
-              {key === 'description'
-                ? <textarea name={key} value={form[key]}
-                    onChange={e => setForm({ ...form, [key]: e.target.value })} />
-                : <input name={key} value={form[key]}
-                    onChange={e => setForm({ ...form, [key]: e.target.value })}
-                    required={key === 'name' || key === 'category'} />}
-            </React.Fragment>
-          ))}
+          <label>اسم المتجر</label>
+          <input value={form.name}
+            onChange={e => setForm({ ...form, name: e.target.value })}
+            required />
+
+          <label>تصنيف المتجر</label>
+          <select value={form.category}
+            onChange={e => setForm({ ...form, category: e.target.value })}
+            required>
+            <option value="">اختر القسم</option>
+            {STORE_CATEGORIES.map(c => (
+              <option key={c.name} value={c.name}>{c.name}</option>
+            ))}
+            {form.category &&
+              !STORE_CATEGORIES.some(c => c.name === form.category) && (
+                <option value={form.category}>{form.category}</option>
+              )}
+          </select>
+
+          <label>الهاتف</label>
+          <input value={form.phone}
+            onChange={e => setForm({ ...form, phone: e.target.value })} />
+
+          <label>العنوان</label>
+          <input value={form.address}
+            onChange={e => setForm({ ...form, address: e.target.value })} />
+
+          <label>الوصف</label>
+          <textarea value={form.description}
+            onChange={e => setForm({ ...form, description: e.target.value })} />
+
+          <label>رابط الشعار</label>
+          <input value={form.logo_url}
+            onChange={e => setForm({ ...form, logo_url: e.target.value })} />
+
+          <label>رابط صورة المتجر</label>
+          <input value={form.image_url}
+            onChange={e => setForm({ ...form, image_url: e.target.value })} />
+
           <label>
             <input type="checkbox" checked={active}
               onChange={e => setActive(e.target.checked)} /> المتجر نشط
           </label>
+
           <button className="primary" disabled={saving}>حفظ المتجر</button>
-          {editingId && <button type="button" className="outline"
-            onClick={() => { setEditingId(null); setForm(emptyStore); }}>إلغاء</button>}
+          {editingId && (
+            <button type="button" className="outline"
+              onClick={() => { setEditingId(null); setForm(emptyStore); }}>
+              إلغاء
+            </button>
+          )}
         </form>
       </section>
 
       <section className="card">
         <h2>المتاجر ({stores.length})</h2>
         <button className="outline" onClick={loadStores}>تحديث القائمة</button>
+
         {loading ? <p>جارٍ التحميل...</p> : stores.map(store => (
           <div className="card" key={store.id}>
             <h3>{store.name}</h3>
-            <p>{store.category}</p>
+            <p>{normalizeCategory(store.category)}</p>
             <p>الحالة: {store.is_approved
               ? (store.is_active ? 'نشط ومعتمد' : 'معتمد ومتوقف')
               : 'بانتظار الموافقة'}</p>
+
             {!store.is_approved && <>
               <button className="primary" onClick={() =>
                 updateStore(store, { is_approved: true, is_active: true }, 'تم اعتماد المتجر.')}>
@@ -417,6 +525,7 @@ function AdminPanel({ onLogout, email }) {
                 رفض
               </button>
             </>}
+
             <button className="outline" onClick={() => editStore(store)}>تعديل</button>
             <button className="outline" onClick={() =>
               updateStore(store, { is_active: !store.is_active }, 'تم تحديث حالة المتجر.')}>
@@ -426,6 +535,7 @@ function AdminPanel({ onLogout, email }) {
           </div>
         ))}
       </section>
+
       {message && <div className="message">{message}</div>}
     </main>
   );
@@ -446,6 +556,7 @@ function MerchantPanel({ onLogout, email, userId }) {
     setLoading(true);
     const { data, error } = await supabase.from('stores')
       .select('*').eq('owner_id', userId).limit(1).maybeSingle();
+
     if (error) setMessage(error.message);
     setStore(data || null);
 
@@ -476,6 +587,7 @@ function MerchantPanel({ onLogout, email, userId }) {
     e.preventDefault();
     if (!store) return;
     const price = Number(form.price);
+
     if (!form.name.trim() || !Number.isFinite(price) || price < 0) {
       setMessage('تأكد من اسم المنتج والسعر.');
       return;
@@ -486,12 +598,15 @@ function MerchantPanel({ onLogout, email, userId }) {
 
     try {
       let imageUrl = form.image_url || null;
+
       if (image) {
         if (!image.type.startsWith('image/')) throw new Error('الملف ليس صورة.');
         if (image.size > 5 * 1024 * 1024) throw new Error('حجم الصورة أكبر من 5 ميغابايت.');
+
         const path = `${store.id}/${Date.now()}-${image.name.replace(/[^a-zA-Z0-9._-]/g, '_')}`;
         const { error } = await supabase.storage.from('products-images')
           .upload(path, image);
+
         if (error) throw error;
         imageUrl = supabase.storage.from('products-images').getPublicUrl(path).data.publicUrl;
       }
@@ -508,7 +623,7 @@ function MerchantPanel({ onLogout, email, userId }) {
         is_active: true
       };
 
-      // لا نرسل product_code؛ قاعدة البيانات تنشئه تلقائياً.
+      // قاعدة البيانات تنشئ كود المنتج تلقائياً.
       const result = editing
         ? await supabase.from('products').update(data).eq('id', editing)
         : await supabase.from('products').insert(data);
@@ -523,6 +638,7 @@ function MerchantPanel({ onLogout, email, userId }) {
     } catch (error) {
       setMessage('حدث خطأ: ' + error.message);
     }
+
     setSaving(false);
   }
 
@@ -547,7 +663,9 @@ function MerchantPanel({ onLogout, email, userId }) {
     if (!error) await load();
   }
 
-  if (loading) return <main className="shell"><div className="card">جارٍ تحميل لوحة المحل...</div></main>;
+  if (loading) {
+    return <main className="shell"><div className="card">جارٍ تحميل لوحة المحل...</div></main>;
+  }
 
   return (
     <main className="shell">
@@ -555,6 +673,7 @@ function MerchantPanel({ onLogout, email, userId }) {
         <div className="logo">DZLY<span>دزلي</span></div>
         <button className="outline" onClick={onLogout}>تسجيل الخروج</button>
       </header>
+
       <section className="welcome card">
         <div className="eyebrow">لوحة صاحب المحل</div>
         <h1>إدارة متجرك</h1>
@@ -568,25 +687,38 @@ function MerchantPanel({ onLogout, email, userId }) {
             <label>اسم المتجر</label>
             <input value={storeForm.name} onChange={e =>
               setStoreForm({ ...storeForm, name: e.target.value })} required />
+
             <label>التصنيف</label>
-            <input value={storeForm.category} onChange={e =>
-              setStoreForm({ ...storeForm, category: e.target.value })} required />
+            <select value={storeForm.category} onChange={e =>
+              setStoreForm({ ...storeForm, category: e.target.value })} required>
+              <option value="">اختر قسم متجرك</option>
+              {STORE_CATEGORIES.map(c => (
+                <option key={c.name} value={c.name}>{c.name}</option>
+              ))}
+            </select>
+
             <label>رقم الهاتف</label>
             <input value={storeForm.phone} onChange={e =>
               setStoreForm({ ...storeForm, phone: e.target.value })} />
+
             <label>العنوان</label>
             <input value={storeForm.address} onChange={e =>
               setStoreForm({ ...storeForm, address: e.target.value })} />
+
             <label>وصف المتجر</label>
             <textarea value={storeForm.description} onChange={e =>
               setStoreForm({ ...storeForm, description: e.target.value })} />
-            <button className="primary" disabled={saving}>تقديم المتجر للمدير</button>
+
+            <button className="primary" disabled={saving}>
+              تقديم المتجر للمدير
+            </button>
           </form>
         </section>
       ) : (
         <>
           <section className="card">
             <h2>{store.name}</h2>
+            <p>القسم: {normalizeCategory(store.category)}</p>
             <p>حالة المتجر: {store.is_approved
               ? (store.is_active ? 'معتمد ونشط' : 'معتمد لكنه متوقف')
               : 'بانتظار موافقة المدير'}</p>
@@ -598,12 +730,15 @@ function MerchantPanel({ onLogout, email, userId }) {
               <label>اسم المنتج</label>
               <input value={form.name} onChange={e =>
                 setForm({ ...form, name: e.target.value })} required />
+
               <label>صنف المنتج</label>
               <input value={form.category} onChange={e =>
                 setForm({ ...form, category: e.target.value })} />
+
               <label>السعر بالدينار العراقي</label>
               <input type="number" min="0" step="1" value={form.price}
                 onChange={e => setForm({ ...form, price: e.target.value })} required />
+
               <label>وصف المنتج</label>
               <textarea value={form.description} onChange={e =>
                 setForm({ ...form, description: e.target.value })} />
@@ -619,15 +754,19 @@ function MerchantPanel({ onLogout, email, userId }) {
               <label>صورة المنتج</label>
               <input type="file" accept="image/jpeg,image/png,image/webp"
                 onChange={e => setImage(e.target.files?.[0] || null)} />
+
               {form.image_url && !image && <p>توجد صورة محفوظة حالياً.</p>}
 
               <button className="primary" disabled={saving}>
                 {saving ? 'جارٍ الحفظ...' : editing ? 'حفظ التعديل' : 'إضافة المنتج'}
               </button>
-              {editing && <button type="button" className="outline"
-                onClick={() => { setEditing(null); setForm(emptyProduct); setImage(null); }}>
-                إلغاء التعديل
-              </button>}
+
+              {editing && (
+                <button type="button" className="outline"
+                  onClick={() => { setEditing(null); setForm(emptyProduct); setImage(null); }}>
+                  إلغاء التعديل
+                </button>
+              )}
             </form>
           </section>
 
@@ -649,6 +788,7 @@ function MerchantPanel({ onLogout, email, userId }) {
           </section>
         </>
       )}
+
       {message && <div className="message">{message}</div>}
     </main>
   );
@@ -670,15 +810,19 @@ export default function App() {
   const [products, setProducts] = useState([]);
   const [storesLoading, setStoresLoading] = useState(true);
   const [cart, setCart] = useState([]);
+  const [selectedCategory, setSelectedCategory] = useState(null);
 
   function addToCart(store, product, color, size, quantity) {
     const key = `${product.id}_${color}_${size}`;
+
     setCart(current => {
       const existing = current.find(x => x.key === key);
+
       if (existing) {
         return current.map(x => x.key === key
           ? { ...x, quantity: x.quantity + quantity } : x);
       }
+
       return [...current, {
         key,
         product_id: product.id,
@@ -709,38 +853,50 @@ export default function App() {
     const { data: listener } = supabase.auth.onAuthStateChange(
       (_event, currentSession) => setSession(currentSession)
     );
+
     return () => listener.subscription.unsubscribe();
   }, []);
 
   useEffect(() => {
     let active = true;
+
     async function loadProfile() {
       if (!session?.user) {
         setProfile(null);
         setProfileLoading(false);
         return;
       }
+
       setProfileLoading(true);
+
       const { data, error } = await supabase.from('profiles')
         .select('id, full_name, phone, role')
         .eq('id', session.user.id).maybeSingle();
+
       if (!active) return;
       if (error) setMessage(error.message);
       setProfile(data || null);
       setProfileLoading(false);
     }
+
     loadProfile();
     return () => { active = false; };
   }, [session]);
 
   useEffect(() => {
     let active = true;
+
     async function loadStores() {
+      setStoresLoading(true);
+
       const { data, error } = await supabase.from('stores')
         .select('*').eq('is_active', true).eq('is_approved', true)
         .order('created_at', { ascending: false });
+
       if (!active) return;
+
       if (error) setMessage(error.message);
+
       const list = data || [];
       setStores(list);
 
@@ -748,6 +904,7 @@ export default function App() {
         const result = await supabase.from('products')
           .select('*').in('store_id', list.map(x => x.id))
           .eq('is_active', true);
+
         if (active) {
           if (result.error) setMessage(result.error.message);
           else setProducts(result.data || []);
@@ -755,28 +912,36 @@ export default function App() {
       } else {
         setProducts([]);
       }
-      setStoresLoading(false);
+
+      if (active) setStoresLoading(false);
     }
+
     if (supabase) loadStores();
     else setStoresLoading(false);
+
     return () => { active = false; };
   }, []);
 
   async function submit(e) {
     e.preventDefault();
     setMessage('');
+
     if (!supabaseConfigured) {
       setMessage('إعداد Supabase غير مكتمل.');
       return;
     }
+
     setBusy(true);
+
     try {
       if (mode === 'signup') {
         const { data, error } = await supabase.auth.signUp({
           email, password,
           options: { data: { full_name: fullName, phone, role: 'merchant' } }
         });
+
         if (error) throw error;
+
         setMessage(data.session
           ? 'تم إنشاء حساب صاحب المحل.'
           : 'تم إرسال رسالة تأكيد إلى بريدك الإلكتروني.');
@@ -794,7 +959,12 @@ export default function App() {
 
   async function logout() {
     const { error } = await supabase.auth.signOut();
-    if (error) { setMessage(error.message); return; }
+
+    if (error) {
+      setMessage(error.message);
+      return;
+    }
+
     setSession(null);
     setProfile(null);
     setCart([]);
@@ -817,15 +987,26 @@ export default function App() {
 
   const cartCount = cart.reduce((sum, x) => sum + x.quantity, 0);
 
+  const filteredStores = stores.filter(store =>
+    normalizeCategory(store.category) === selectedCategory
+  );
+
+  const selectedCategoryInfo = STORE_CATEGORIES.find(
+    category => category.name === selectedCategory
+  );
+
   return (
     <main className="shell">
       <header>
         <div className="logo">DZLY<span>دزلي</span></div>
+
         <button className="outline" onClick={() => {
           setMode('login');
           setShowAuth(true);
           setMessage('');
-        }}>دخول الإدارة وأصحاب المحلات</button>
+        }}>
+          دخول الإدارة وأصحاب المحلات
+        </button>
       </header>
 
       <section className="hero">
@@ -835,64 +1016,155 @@ export default function App() {
       </section>
 
       <section className="card">
-        <h2>متاجر دزلي</h2>
-        {storesLoading ? <p>جارٍ تحميل المتاجر...</p> :
-          stores.length === 0 ? <p>ستظهر المتاجر هنا عند اعتمادها.</p> :
-          stores.map(store => (
-            <StoreCard key={store.id} store={store}
-              products={products.filter(p => p.store_id === store.id)}
-              onAdd={addToCart} cart={cart} />
-          ))}
+        {!selectedCategory ? (
+          <>
+            <div className="eyebrow">DZLY CATEGORIES</div>
+            <h2>اختار القسم اللي تحتاجه</h2>
+            <p className="muted">تسوق من المحلات أو اطلب خدمة خاصة.</p>
+
+            <div style={{
+              display: 'grid',
+              gridTemplateColumns: 'repeat(auto-fit,minmax(140px,1fr))',
+              gap: 12,
+              marginTop: 18
+            }}>
+              {STORE_CATEGORIES.map(category => (
+                <CategoryCard
+                  key={category.name}
+                  category={category}
+                  onClick={() => setSelectedCategory(category.name)}
+                />
+              ))}
+
+              <CategoryCard
+                category={{
+                  name: 'خدمة خاصة',
+                  icon: '🚗',
+                  description: 'توصيل وتسوق ومشاوير'
+                }}
+                onClick={() => setSelectedCategory('service')}
+              />
+            </div>
+          </>
+        ) : (
+          <>
+            <button className="outline" type="button"
+              onClick={() => setSelectedCategory(null)}>
+              ← الرجوع إلى كل الأقسام
+            </button>
+
+            {selectedCategory === 'service' ? (
+              <>
+                <div className="eyebrow">DZLY SERVICES</div>
+                <h2>🚗 خدمة خاصة</h2>
+                <p className="muted">
+                  اطلب توصيل أو تسوق أو تكسي أو مشوار شخصي.
+                </p>
+                <OrderForm />
+              </>
+            ) : (
+              <>
+                <div className="eyebrow">القسم المختار</div>
+                <h2>
+                  {selectedCategoryInfo?.icon} {selectedCategory}
+                </h2>
+
+                {storesLoading ? (
+                  <p>جارٍ تحميل المتاجر...</p>
+                ) : filteredStores.length === 0 ? (
+                  <p className="muted">
+                    لا توجد متاجر في هذا القسم حالياً. ترقبوا انضمام متاجر جديدة.
+                  </p>
+                ) : (
+                  <>
+                    <p className="muted">
+                      عدد المتاجر: {filteredStores.length}
+                    </p>
+
+                    {filteredStores.map(store => (
+                      <StoreCard
+                        key={store.id}
+                        store={store}
+                        products={products.filter(p => p.store_id === store.id)}
+                        onAdd={addToCart}
+                        cart={cart}
+                      />
+                    ))}
+                  </>
+                )}
+              </>
+            )}
+          </>
+        )}
       </section>
 
       <section className="card">
         <h2>🛒 سلتك ({cartCount})</h2>
         <a href="#shopping-cart" className="primary"
-          style={{ display: 'inline-block', textDecoration: 'none', padding: '12px 20px' }}>
-          عرض السلة وإكمال الطلب
+          style={{
+            display: 'inline-block',
+            textDecoration: 'none',
+            padding: '12px 20px'
+          }}>
+          مراجعة السلة وإرسال الطلب إلى واتساب
         </a>
       </section>
 
       <ShoppingCart cart={cart} setCart={setCart} profile={profile} />
-      <OrderForm />
 
       {showAuth && (
         <section className="card auth">
           <button className="outline" onClick={() => {
             setShowAuth(false);
             setMessage('');
-          }}>إغلاق</button>
+          }}>
+            إغلاق
+          </button>
 
           <div className="tabs">
             <button className={mode === 'login' ? 'active' : ''}
-              onClick={() => { setMode('login'); setMessage(''); }}>دخول</button>
+              onClick={() => { setMode('login'); setMessage(''); }}>
+              دخول
+            </button>
+
             <button className={mode === 'signup' ? 'active' : ''}
-              onClick={() => { setMode('signup'); setMessage(''); }}>حساب صاحب محل</button>
+              onClick={() => { setMode('signup'); setMessage(''); }}>
+              حساب صاحب محل
+            </button>
           </div>
 
           <h2>{mode === 'login' ? 'تسجيل الدخول' : 'إنشاء حساب صاحب محل'}</h2>
+
           <form onSubmit={submit}>
             {mode === 'signup' && <>
               <label>الاسم الكامل</label>
-              <input value={fullName} onChange={e => setFullName(e.target.value)} required />
+              <input value={fullName}
+                onChange={e => setFullName(e.target.value)} required />
+
               <label>رقم الهاتف</label>
-              <input value={phone} onChange={e => setPhone(e.target.value)} required />
+              <input value={phone}
+                onChange={e => setPhone(e.target.value)} required />
             </>}
+
             <label>البريد الإلكتروني</label>
             <input type="email" value={email}
               onChange={e => setEmail(e.target.value)} required />
+
             <label>كلمة المرور</label>
             <input type="password" minLength="8" value={password}
               onChange={e => setPassword(e.target.value)} required />
+
             <button className="primary" disabled={busy}>
               {busy ? 'لحظة...' : mode === 'login' ? 'دخول' : 'إنشاء الحساب'}
             </button>
           </form>
+
           {message && <div className="message">{message}</div>}
         </section>
       )}
 
       {message && !showAuth && <div className="message">{message}</div>}
+
       <footer>© DZLY — دزلي | كركوك</footer>
     </main>
   );
