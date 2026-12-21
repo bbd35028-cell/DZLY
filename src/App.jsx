@@ -63,7 +63,7 @@ function normalizeCategory(value = '') {
   ) return 'ملابس';
 
   if (text.includes('مطعم') || text.includes('مطاعم')) return 'مطاعم';
-  if (text.includes('حلويات') || text.includes('حلويات')) return 'حلويات';
+  if (text.includes('حلويات')) return 'حلويات';
   if (text.includes('إلكترون') || text.includes('الكترون')) return 'إلكترونيات';
 
   return text;
@@ -173,10 +173,19 @@ function ShoppingCart({ cart, setCart }) {
   const [notes, setNotes] = useState('');
   const [message, setMessage] = useState('');
 
-  const total = cart.reduce(
+  // أجرة خدمة المحلات: 1,000 دينار عن كل محل مختلف في السلة.
+  const storeCount = new Set(
+    cart.map(item => item.product.store_id || item.storeName)
+  ).size;
+
+  const serviceFee = storeCount * 1000;
+
+  const productsTotal = cart.reduce(
     (sum, item) => sum + Number(item.product.price) * item.quantity,
     0
   );
+
+  const totalBeforeDelivery = productsTotal + serviceFee;
 
   function updateQuantity(index, quantity) {
     setCart(prev =>
@@ -218,8 +227,15 @@ function ShoppingCart({ cart, setCart }) {
       '',
       ...lines,
       '',
-      `المجموع: ${money(total)}`,
-      `ملاحظات: ${notes || 'لا توجد'}`
+      `عدد المحلات: ${storeCount}`,
+      `قيمة المنتجات: ${money(productsTotal)}`,
+      `أجرة خدمة المحلات: ${money(serviceFee)}`,
+      'أجرة التوصيل: تحدد حسب المسافة والعنوان',
+      `المجموع قبل أجرة التوصيل: ${money(totalBeforeDelivery)}`,
+      '',
+      `ملاحظات: ${notes || 'لا توجد'}`,
+      '',
+      'ملاحظة: أجرة خدمة المحلات 1,000 دينار عن كل محل مختلف، مهما كان عدد المنتجات منه.'
     ].join('\n');
 
     window.open(
@@ -296,7 +312,21 @@ function ShoppingCart({ cart, setCart }) {
             </div>
           ))}
 
-          <h3>المجموع: {money(total)}</h3>
+          <div style={{
+            marginTop: 16,
+            padding: 12,
+            border: '1px solid #ddd',
+            borderRadius: 10
+          }}>
+            <p>عدد المحلات: <strong>{storeCount}</strong></p>
+            <p>قيمة المنتجات: <strong>{money(productsTotal)}</strong></p>
+            <p>أجرة خدمة المحلات: <strong>{money(serviceFee)}</strong></p>
+            <p className="muted">أجرة التوصيل: تحدد حسب المسافة والعنوان</p>
+            <h3>المجموع قبل أجرة التوصيل: {money(totalBeforeDelivery)}</h3>
+            <small className="muted">
+              تُحسب أجرة خدمة قدرها 1,000 دينار عن كل محل مختلف، وليس عن كل منتج.
+            </small>
+          </div>
 
           <form onSubmit={sendOrder}>
             <label>اسمك</label>
