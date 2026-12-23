@@ -3,6 +3,14 @@ import { supabase, supabaseConfigured } from './supabase';
 
 const COMPANY_WHATSAPP = '9647811971380';
 
+const DELIVERY_PRICES = [
+  { distance: 'من 0 إلى 3 كم', price: 2000 },
+  { distance: 'أكثر من 3 إلى 6 كم', price: 3000 },
+  { distance: 'أكثر من 6 إلى 10 كم', price: 4000 },
+  { distance: 'أكثر من 10 إلى 15 كم', price: 5000 },
+  { distance: 'أكثر من 15 كم', price: 'حسب الاتفاق' }
+];
+
 const STORE_CATEGORIES = [
   { name: 'مواد غذائية', icon: '🛒', description: 'الماركت والسوبر ماركت' },
   { name: 'كوزمتك', icon: '💄', description: 'المكياج والعناية' },
@@ -173,11 +181,22 @@ function ShoppingCart({ cart, setCart }) {
   const [notes, setNotes] = useState('');
   const [message, setMessage] = useState('');
 
-  // أجرة خدمة المحلات: 1,000 دينار عن كل محل مختلف في السلة.
-  const storeCount = new Set(
-    cart.map(item => item.product.store_id || item.storeName)
-  ).size;
+  // تجميع المنتجات حسب المتجر حتى تُحسب أجرة واحدة لكل متجر.
+  const storeMap = new Map();
 
+  cart.forEach(item => {
+    const storeId = item.product.store_id || item.storeName;
+
+    if (!storeMap.has(storeId)) {
+      storeMap.set(storeId, {
+        name: item.storeName || 'متجر دزلي',
+        fee: 1000
+      });
+    }
+  });
+
+  const storeList = Array.from(storeMap.values());
+  const storeCount = storeList.length;
   const serviceFee = storeCount * 1000;
 
   const productsTotal = cart.reduce(
@@ -191,7 +210,7 @@ function ShoppingCart({ cart, setCart }) {
     setCart(prev =>
       prev.map((item, i) =>
         i === index
-          ? { ...item, quantity: Math.max(1, quantity) }
+          ? { ...item, quantity: Math.max(1, Math.min(99, quantity)) }
           : item
       )
     );
@@ -216,6 +235,10 @@ function ShoppingCart({ cart, setCart }) {
       `السعر: ${money(item.product.price * item.quantity)}`
     ].join('\n'));
 
+    const storeFeeLines = storeList.map(
+      store => `${store.name}: ${money(1000)}`
+    );
+
     const text = [
       'طلب تسوق جديد من DZLY - دزلي 🧡',
       '',
@@ -227,15 +250,19 @@ function ShoppingCart({ cart, setCart }) {
       '',
       ...lines,
       '',
+      'أجور خدمة المحلات:',
+      ...storeFeeLines,
+      '',
       `عدد المحلات: ${storeCount}`,
       `قيمة المنتجات: ${money(productsTotal)}`,
-      `أجرة خدمة المحلات: ${money(serviceFee)}`,
-      'أجرة التوصيل: تحدد حسب المسافة والعنوان',
+      `مجموع أجور خدمة المحلات: ${money(serviceFee)}`,
+      'أجرة التوصيل: تحدد بعد مراجعة العنوان والمسافة',
       `المجموع قبل أجرة التوصيل: ${money(totalBeforeDelivery)}`,
       '',
       `ملاحظات: ${notes || 'لا توجد'}`,
       '',
-      'ملاحظة: أجرة خدمة المحلات 1,000 دينار عن كل محل مختلف، مهما كان عدد المنتجات منه.'
+      'ملاحظة: أجرة خدمة المحلات 1,000 دينار عن كل محل مختلف، مهما كان عدد المنتجات منه.',
+      'أجرة التوصيل تُحسب حسب المسافة بعد مراجعة العنوان، والذهاب والإياب يُحسبان على المسافة الكاملة.'
     ].join('\n');
 
     window.open(
@@ -318,13 +345,31 @@ function ShoppingCart({ cart, setCart }) {
             border: '1px solid #ddd',
             borderRadius: 10
           }}>
+            <h3>تفاصيل أجور خدمة المحلات</h3>
+
+            {storeList.map((store, index) => (
+              <p key={index}>
+                {store.name}: <strong>{money(store.fee)}</strong>
+              </p>
+            ))}
+
+            <hr />
+
             <p>عدد المحلات: <strong>{storeCount}</strong></p>
             <p>قيمة المنتجات: <strong>{money(productsTotal)}</strong></p>
             <p>أجرة خدمة المحلات: <strong>{money(serviceFee)}</strong></p>
-            <p className="muted">أجرة التوصيل: تحدد حسب المسافة والعنوان</p>
-            <h3>المجموع قبل أجرة التوصيل: {money(totalBeforeDelivery)}</h3>
+
+            <p className="muted">
+              أجرة التوصيل: تحدد بعد مراجعة العنوان والمسافة.
+            </p>
+
+            <h3>
+              المجموع قبل أجرة التوصيل: {money(totalBeforeDelivery)}
+            </h3>
+
             <small className="muted">
-              تُحسب أجرة خدمة قدرها 1,000 دينار عن كل محل مختلف، وليس عن كل منتج.
+              تُحسب أجرة خدمة قدرها 1,000 دينار عن كل محل مختلف،
+              مهما كان عدد المنتجات المضافة من المحل نفسه.
             </small>
           </div>
 
@@ -368,6 +413,7 @@ function ShoppingCart({ cart, setCart }) {
           </form>
 
           <button
+            type="button"
             className="outline"
             style={{ marginTop: 8 }}
             onClick={() => setCart([])}
@@ -406,7 +452,11 @@ function OrderForm() {
       `التفاصيل: ${details}`,
       `مكان الاستلام: ${pickup || 'غير محدد'}`,
       `الوجهة: ${destination || 'غير محدد'}`,
-      `ملاحظات: ${notes || 'لا توجد'}`
+      `ملاحظات: ${notes || 'لا توجد'}`,
+      '',
+      'أجرة التوصيل أو المشوار تحدد بعد مراجعة المسافة والوجهة.',
+      'الانتظار: أول 10 دقائق مجاناً، وكل 15 دقيقة إضافية 1,000 دينار.',
+      'في حالة الذهاب والإياب تُحسب المسافة الكاملة للذهاب والإياب.'
     ].join('\n');
 
     window.open(
@@ -480,6 +530,12 @@ function OrderForm() {
           إرسال الطلب عبر واتساب
         </button>
       </form>
+
+      <div className="muted" style={{ marginTop: 12 }}>
+        <p>أول 10 دقائق انتظار مجاناً.</p>
+        <p>كل 15 دقيقة إضافية: 1,000 دينار.</p>
+        <p>الذهاب والإياب يُحسب على المسافة الكاملة.</p>
+      </div>
     </section>
   );
 }
